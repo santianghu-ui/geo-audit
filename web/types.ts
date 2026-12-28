@@ -91,3 +91,23 @@ export interface AuditRunDoc extends AuditReportData {
   title: string;
   notes?: string;
 }
+
+export interface ExtractedKeyword extends KeywordInput {
+  relevanceScore: number;
+  occurrences: number;
+  sources: string[];
+  sampleContext: string;
+}
+
+export interface CrawledPage {
+  url: string;
+  title: string;
+}
+
+export interface KeywordExtractionResponse {
+  detectedBrand: string | null;
+  crawledPages: CrawledPage[];
+  analyzedAssets: string[];
+  warnings: string[];
+  keywords: ExtractedKeyword[];
+}

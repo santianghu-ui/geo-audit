@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import csv
+import io
+import json
 import logging
 import sys
 from collections.abc import Sequence
@@ -21,6 +24,7 @@ from geo_audit.ingestion import (
     MockSerpIngestor,
     SearchPerformanceIngestor,
     SerpIngestor,
+    WebsiteAssetKeywordSource,
     load_keyword_source,
 )
 from geo_audit.models import AuditReport, LLMEngine
@@ -78,7 +82,8 @@ def build_parser() -> argparse.ArgumentParser:
         prog="geo-audit",
         description=(
             "Generative Engine Optimization (GEO) audit CLI: parse keywords, "
-            "map brand authority vs. competitors, and output SWOT reports."
+            "extract keywords from client websites/assets, map brand authority, "
+            "and output SWOT reports."
         ),
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -163,6 +168,54 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Enable diagnostic logging to stderr.",
     )
+
+    extract_parser = subparsers.add_parser(
+        "extract",
+        help="Extract GEO keywords from a client website URL and/or brand asset files.",
+    )
+    extract_parser.add_argument(
+        "--url",
+        default=None,
+        help="Client website URL to crawl for keyword signals.",
+    )
+    extract_parser.add_argument(
+        "--asset",
+        action="append",
+        type=Path,
+        dest="assets",
+        default=[],
+        help="Path to a client asset file (.md, .txt, .html, .json, .csv). Repeatable.",
+    )
+    extract_parser.add_argument(
+        "--client",
+        default="",
+        help="Optional client brand name for navigational intent tagging.",
+    )
+    extract_parser.add_argument(
+        "--max-keywords",
+        type=int,
+        default=20,
+        help="Maximum number of keywords to extract (default: 20).",
+    )
+    extract_parser.add_argument(
+        "--format",
+        dest="extract_format",
+        choices=["csv", "json"],
+        default="csv",
+        help="Output format for extracted keywords (default: csv).",
+    )
+    extract_parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Write extracted keywords to a file instead of stdout.",
+    )
+    extract_parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="Enable diagnostic logging to stderr.",
+    )
     return parser
 
 
@@ -175,16 +228,66 @@ def _configure_logging(verbose: bool) -> None:
     )
 
 
+def _run_extract_command(args: argparse.Namespace) -> int:
+    source = WebsiteAssetKeywordSource(
+        website_url=args.url,
+        asset_paths=args.assets,
+        client_brand=args.client,
+        max_keywords=args.max_keywords,
+    )
+    candidates = source.extract_candidates()
+
+    if args.extract_format == "json":
+        payload = [
+            {
+                "keyword": c.record.keyword,
+                "intent": c.record.intent.value,
+                "monthly_search_volume": c.record.monthly_search_volume,
+                "topic_cluster": c.record.topic_cluster,
+                "relevance_score": c.relevance_score,
+                "occurrences": c.occurrences,
+                "sources": list(c.sources),
+            }
+            for c in candidates
+        ]
+        rendered = json.dumps({"keywords": payload}, indent=2) + "\n"
+    else:
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(["keyword", "intent", "monthly_search_volume", "topic_cluster"])
+        for c in candidates:
+            writer.writerow(
+                [
+                    c.record.keyword,
+                    c.record.intent.value,
+                    c.record.monthly_search_volume,
+                    c.record.topic_cluster,
+                ]
+            )
+        rendered = buf.getvalue()
+
+    if args.output is not None:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(rendered, encoding="utf-8")
+        print(f"Extracted {len(candidates)} keywords to {args.output}", file=sys.stderr)
+    else:
+        sys.stdout.write(rendered)
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entrypoint returning a POSIX exit status code."""
     parser = build_parser()
     args = parser.parse_args(argv)
     _configure_logging(verbose=bool(args.verbose))
 
-    if args.command != "audit":
-        parser.error(f"Unsupported command: {args.command}")
-
     try:
+        if args.command == "extract":
+            return _run_extract_command(args)
+
+        if args.command != "audit":
+            parser.error(f"Unsupported command: {args.command}")
+
         competitors = _parse_csv_list(args.competitors)
         engines = _parse_engines(args.engines)
         thresholds = SwotThresholds(

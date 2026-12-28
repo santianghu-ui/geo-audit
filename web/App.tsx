@@ -51,6 +51,7 @@ import {
   signOutUser,
 } from './firebase';
 import { formatReportAsJson, formatReportAsMarkdown, triggerFileDownload } from './exporters';
+import { KeywordExtractorPanel } from './KeywordExtractorPanel';
 import type {
   AuditReportData,
   AuditRunDoc,
@@ -610,6 +611,32 @@ export default function App() {
     setStatusMessage(`Imported ${parsed.length} keywords from ${file.name}.`);
   };
 
+  const handleAppendExtractedKeywords = (extracted: KeywordInput[]) => {
+    if (!extracted.length) return;
+    setKeywords((prev) => {
+      const existing = new Set(prev.map((k) => k.keyword.toLowerCase()));
+      const additions = extracted.filter((item) => !existing.has(item.keyword.toLowerCase()));
+      return [...prev, ...additions].slice(0, 100);
+    });
+    setStatusMessage(`Added ${extracted.length} extracted keyword(s) to your audit list.`);
+  };
+
+  const handleReplaceWithExtractedKeywords = (
+    extracted: KeywordInput[],
+    detectedBrand?: string | null
+  ) => {
+    if (!extracted.length) return;
+    const nextBrand =
+      detectedBrand && !clientBrand.trim() ? detectedBrand : clientBrand;
+    if (detectedBrand && !clientBrand.trim()) {
+      setClientBrand(detectedBrand);
+    }
+    const trimmed = extracted.slice(0, 100);
+    setKeywords(trimmed);
+    setStatusMessage(`Loaded ${trimmed.length} extracted keywords and ran GEO audit.`);
+    void runAudit({ clientBrand: nextBrand, keywords: trimmed });
+  };
+
   const toggleEngine = (engine: LLMEngine) => {
     setSelectedEngines((prev) => {
       if (prev.includes(engine)) {
@@ -917,6 +944,17 @@ export default function App() {
                   </div>
                 </div>
               </section>
+
+              {/* Website & Client Asset Keyword Extractor */}
+              <KeywordExtractorPanel
+                clientBrand={clientBrand}
+                onUseDetectedBrand={(brand) => {
+                  setClientBrand(brand);
+                  setStatusMessage(`Client brand set to "${brand}".`);
+                }}
+                onAppendKeywords={handleAppendExtractedKeywords}
+                onReplaceAndRun={handleReplaceWithExtractedKeywords}
+              />
 
               {/* Keyword Dataset Manager */}
               <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">

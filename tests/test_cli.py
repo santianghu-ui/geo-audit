@@ -87,3 +87,31 @@ def test_cli_returns_exit_code_2_on_invalid_engine(capsys: pytest.CaptureFixture
     )
     assert exit_code == 2
     assert "Unknown LLM engine" in capsys.readouterr().err
+
+
+def test_cli_extract_from_asset_to_json(tmp_path: Path) -> None:
+    brief = tmp_path / "brief.md"
+    brief.write_text(
+        "# Cloud Security Posture Management\n"
+        "- Automated cloud compliance monitoring and SOC2 reporting.\n"
+        "- Compare enterprise cloud security posture management tools.\n",
+        encoding="utf-8",
+    )
+    out_json = tmp_path / "extracted.json"
+    exit_code = main(
+        [
+            "extract",
+            "--asset",
+            str(brief),
+            "--format",
+            "json",
+            "--max-keywords",
+            "8",
+            "--output",
+            str(out_json),
+        ]
+    )
+    assert exit_code == 0
+    payload = json.loads(out_json.read_text(encoding="utf-8"))
+    assert len(payload["keywords"]) >= 2
+    assert any("cloud" in item["keyword"] for item in payload["keywords"])

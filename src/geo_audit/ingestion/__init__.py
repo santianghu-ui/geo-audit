@@ -9,6 +9,11 @@ from geo_audit.ingestion.base import (
     SearchPerformanceIngestor,
     SerpIngestor,
 )
+from geo_audit.ingestion.extractor import (
+    ExtractedKeywordCandidate,
+    WebsiteAssetKeywordSource,
+    validate_public_url,
+)
 from geo_audit.ingestion.mocks import (
     MockGscIngestor,
     MockLLMProbeIngestor,
@@ -24,6 +29,7 @@ from geo_audit.ingestion.sources import (
 __all__ = [
     "AuditIngestionPipeline",
     "CsvKeywordSource",
+    "ExtractedKeywordCandidate",
     "InMemoryKeywordSource",
     "IngestedAuditBundle",
     "IngestionError",
@@ -35,5 +41,7 @@ __all__ = [
     "MockSerpIngestor",
     "SearchPerformanceIngestor",
     "SerpIngestor",
+    "WebsiteAssetKeywordSource",
     "load_keyword_source",
+    "validate_public_url",
 ]
