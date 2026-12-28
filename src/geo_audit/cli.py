@@ -192,6 +192,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional client brand name for navigational intent tagging.",
     )
     extract_parser.add_argument(
+        "--max-pages",
+        type=int,
+        default=15,
+        help="Maximum internal pages to crawl via BFS + sitemap (default: 15).",
+    )
+    extract_parser.add_argument(
         "--max-keywords",
         type=int,
         default=20,
@@ -231,6 +237,7 @@ def _configure_logging(verbose: bool) -> None:
 def _run_extract_command(args: argparse.Namespace) -> int:
     source = WebsiteAssetKeywordSource(
         website_url=args.url,
+        max_pages=args.max_pages,
         asset_paths=args.assets,
         client_brand=args.client,
         max_keywords=args.max_keywords,

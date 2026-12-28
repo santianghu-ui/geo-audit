@@ -35,6 +35,7 @@ export function KeywordExtractorPanel({
 }: KeywordExtractorPanelProps) {
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [crawlInternalPages, setCrawlInternalPages] = useState(true);
+  const [maxPages, setMaxPages] = useState(15);
   const [assets, setAssets] = useState<UploadedAsset[]>([]);
   const [pastedText, setPastedText] = useState('');
   const [maxKeywords, setMaxKeywords] = useState(15);
@@ -42,6 +43,7 @@ export function KeywordExtractorPanel({
   const [extractError, setExtractError] = useState<string | null>(null);
   const [result, setResult] = useState<KeywordExtractionResponse | null>(null);
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+  const [showCrawledPages, setShowCrawledPages] = useState(false);
 
   const assetInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -70,6 +72,7 @@ export function KeywordExtractorPanel({
         body: JSON.stringify({
           websiteUrl: websiteUrl.trim(),
           crawlInternalPages,
+          maxPages,
           assets: assets.map((a) => ({ name: a.name, content: a.content })),
           pastedText: pastedText.trim(),
           clientBrand: clientBrand.trim(),
@@ -82,6 +85,7 @@ export function KeywordExtractorPanel({
       }
       setResult(payload);
       setSelectedKeys(new Set(payload.keywords.map((k) => k.keyword)));
+      setShowCrawledPages(false);
     } catch (err: unknown) {
       setExtractError(err instanceof Error ? err.message : 'Keyword extraction failed.');
     } finally {
@@ -120,13 +124,13 @@ export function KeywordExtractorPanel({
           <h2 className="text-sm font-semibold text-white">Extract from Website &amp; Assets</h2>
         </div>
         <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-medium text-indigo-300">
-          Auto-Discover
+          Full-Site BFS
         </span>
       </div>
 
       <p className="mb-3.5 text-xs text-slate-400">
-        Crawl the client&apos;s website and analyze brand documents (briefs, landing copy, docs,
-        HTML, Markdown, JSON) to discover high-signal GEO keywords, intents, and clusters.
+        Crawl internal pages &amp; sitemaps and analyze brand documents (English &amp; Spanish) to
+        discover GEO keywords, intents, and topic clusters.
       </p>
 
       <div className="space-y-3">
@@ -145,15 +149,29 @@ export function KeywordExtractorPanel({
               className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 pr-3 pl-8 text-xs text-white outline-none focus:border-indigo-500"
             />
           </div>
-          <label className="mt-1.5 flex cursor-pointer items-center gap-2 text-[11px] text-slate-400">
-            <input
-              type="checkbox"
-              checked={crawlInternalPages}
-              onChange={(e) => setCrawlInternalPages(e.target.checked)}
-              className="rounded border-slate-600 bg-slate-950 accent-indigo-500"
-            />
-            Crawl key internal pages (product, pricing, solutions, docs — up to 4 pages)
-          </label>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <label className="flex cursor-pointer items-center gap-2 text-[11px] text-slate-400">
+              <input
+                type="checkbox"
+                checked={crawlInternalPages}
+                onChange={(e) => setCrawlInternalPages(e.target.checked)}
+                className="rounded border-slate-600 bg-slate-950 accent-indigo-500"
+              />
+              Full-site BFS + sitemap crawl
+            </label>
+            {crawlInternalPages && (
+              <select
+                value={maxPages}
+                onChange={(e) => setMaxPages(Number(e.target.value))}
+                aria-label="Maximum pages to crawl"
+                className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-slate-200 outline-none"
+              >
+                <option value={5}>Up to 5 pages</option>
+                <option value={15}>Up to 15 pages</option>
+                <option value={25}>Up to 25 pages</option>
+              </select>
+            )}
+          </div>
         </div>
 
         {/* Client Assets Upload */}
@@ -234,7 +252,7 @@ export function KeywordExtractorPanel({
             {isExtracting ? (
               <>
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Extracting Keywords...
+                Crawling &amp; Extracting...
               </>
             ) : (
               <>
@@ -261,7 +279,15 @@ export function KeywordExtractorPanel({
               <span>
                 Found <strong className="text-white">{result.keywords.length}</strong> keywords
                 {result.crawledPages.length > 0 && (
-                  <> · {result.crawledPages.length} page(s) crawled</>
+                  <>
+                    {' '}
+                    · <strong className="text-slate-200">{result.crawledPages.length}</strong>{' '}
+                    page(s)
+                    {typeof result.discoveredLinksCount === 'number' &&
+                      result.discoveredLinksCount > result.crawledPages.length && (
+                        <> ({result.discoveredLinksCount} links found)</>
+                      )}
+                  </>
                 )}
                 {result.analyzedAssets.length > 0 && (
                   <> · {result.analyzedAssets.length} asset(s)</>
@@ -302,12 +328,26 @@ export function KeywordExtractorPanel({
               )}
 
             {result.crawledPages.length > 0 && (
-              <div className="space-y-1">
-                {result.crawledPages.map((p) => (
-                  <p key={p.url} className="truncate text-[10px] text-slate-500">
-                    Crawled: {p.title} ({p.url})
-                  </p>
-                ))}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setShowCrawledPages((prev) => !prev)}
+                  className="text-[11px] font-medium text-indigo-300 hover:text-indigo-200"
+                >
+                  {showCrawledPages
+                    ? `Hide ${result.crawledPages.length} crawled pages`
+                    : `View all ${result.crawledPages.length} crawled pages`}
+                  {result.sitemapUrlsCount ? ` (${result.sitemapUrlsCount} via sitemap)` : ''}
+                </button>
+                {showCrawledPages && (
+                  <div className="mt-1.5 max-h-32 space-y-1 overflow-y-auto rounded-lg border border-slate-800 bg-slate-900/60 p-2">
+                    {result.crawledPages.map((p) => (
+                      <p key={p.url} className="truncate text-[10px] text-slate-400">
+                        <span className="text-slate-200">{p.title}</span> — {p.url}
+                      </p>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 

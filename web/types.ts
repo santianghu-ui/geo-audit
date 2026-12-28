@@ -107,6 +107,8 @@ export interface CrawledPage {
 export interface KeywordExtractionResponse {
   detectedBrand: string | null;
   crawledPages: CrawledPage[];
+  discoveredLinksCount?: number;
+  sitemapUrlsCount?: number;
   analyzedAssets: string[];
   warnings: string[];
   keywords: ExtractedKeyword[];
