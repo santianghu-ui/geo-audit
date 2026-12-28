@@ -12,32 +12,19 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import {
-  AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
-  BarChart3,
-  BookmarkCheck,
   Check,
   ChevronDown,
   ChevronUp,
+  Compass,
   Copy,
   Download,
   ExternalLink,
-  FileJson,
-  FileText,
-  FolderKanban,
-  History,
-  LogIn,
-  LogOut,
-  Play,
   Plus,
-  Save,
   Search,
-  ShieldAlert,
-  Sparkles,
-  Target,
+  SlidersHorizontal,
   Trash2,
-  TrendingUp,
   Upload,
 } from 'lucide-react';
 import {
@@ -120,38 +107,38 @@ const DEFAULT_KEYWORDS: KeywordInput[] = [
   },
 ];
 
-const SWOT_META: Record<
+const SWOT_STYLE: Record<
   SwotCategory,
   {
     label: string;
-    badge: string;
-    card: string;
-    icon: typeof TrendingUp;
+    dot: string;
+    pill: string;
+    activeRing: string;
   }
 > = {
   strength: {
     label: 'Strengths',
-    badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-    card: 'border-emerald-500/30 bg-emerald-500/5 hover:bg-emerald-500/10',
-    icon: TrendingUp,
+    dot: 'bg-[#34C759]',
+    pill: 'bg-[#34C759]/[0.12] text-[#1D7A34]',
+    activeRing: 'ring-2 ring-[#34C759]/60 bg-white',
   },
   weakness: {
     label: 'Weaknesses',
-    badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-    card: 'border-amber-500/30 bg-amber-500/5 hover:bg-amber-500/10',
-    icon: AlertTriangle,
+    dot: 'bg-[#FF9F0A]',
+    pill: 'bg-[#FF9F0A]/[0.15] text-[#9A4E00]',
+    activeRing: 'ring-2 ring-[#FF9F0A]/60 bg-white',
   },
   opportunity: {
     label: 'Opportunities',
-    badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-    card: 'border-sky-500/30 bg-sky-500/5 hover:bg-sky-500/10',
-    icon: Sparkles,
+    dot: 'bg-[#0071E3]',
+    pill: 'bg-[#0071E3]/[0.11] text-[#005BB5]',
+    activeRing: 'ring-2 ring-[#0071E3]/60 bg-white',
   },
   threat: {
     label: 'Threats',
-    badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
-    card: 'border-rose-500/30 bg-rose-500/5 hover:bg-rose-500/10',
-    icon: ShieldAlert,
+    dot: 'bg-[#FF3B30]',
+    pill: 'bg-[#FF3B30]/[0.11] text-[#C81E1E]',
+    activeRing: 'ring-2 ring-[#FF3B30]/60 bg-white',
   },
 };
 
@@ -203,8 +190,8 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [needsExternalSignIn, setNeedsExternalSignIn] = useState(false);
 
-  // Audit configuration state
-  const [workspaceName, setWorkspaceName] = useState('VectraDB Q4 Competitive GEO');
+  // Configuration state
+  const [workspaceName, setWorkspaceName] = useState('VectraDB Brand Audit');
   const [clientBrand, setClientBrand] = useState('VectraDB');
   const [competitorsText, setCompetitorsText] = useState('Pinecone, Weaviate, Qdrant');
   const [selectedEngines, setSelectedEngines] = useState<LLMEngine[]>([
@@ -216,6 +203,9 @@ export default function App() {
   const [strongThreshold, setStrongThreshold] = useState(60);
   const [weakThreshold, setWeakThreshold] = useState(35);
   const [seed, setSeed] = useState(42);
+  const [showScoringSettings, setShowScoringSettings] = useState(false);
+  const [showAddKeyword, setShowAddKeyword] = useState(false);
+
   const [keywords, setKeywords] = useState<KeywordInput[]>(DEFAULT_KEYWORDS);
   const [newKeyword, setNewKeyword] = useState('');
   const [newIntent, setNewIntent] = useState<SearchIntent>('commercial');
@@ -236,13 +226,12 @@ export default function App() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Persisted cloud collections (populated strictly inside onAuthStateChanged)
+  // Persisted collections (subscribed strictly inside onAuthStateChanged)
   const [savedAudits, setSavedAudits] = useState<AuditRunDoc[]>([]);
   const [savedWorkspaces, setSavedWorkspaces] = useState<AuditWorkspaceDoc[]>([]);
 
   const csvInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Subscribe to Auth & owner-scoped Firestore collections
   useEffect(() => {
     let unsubAudits: Unsubscribe | null = null;
     let unsubWorkspaces: Unsubscribe | null = null;
@@ -372,7 +361,6 @@ export default function App() {
     [clientBrand, competitorsList, keywords, seed, selectedEngines, strongThreshold, weakThreshold]
   );
 
-  // Run an initial preview audit on first load so visitors get an immediate interactive view
   useEffect(() => {
     void runAudit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -435,19 +423,17 @@ export default function App() {
           notes: docPayload.notes,
           updatedAt: now,
         });
-        setStatusMessage('Audit notes updated.');
+        setStatusMessage('Notes saved.');
       } else {
         const created = await addDoc(collection(db, 'audits'), docPayload);
         setActiveAuditId(created.id);
-        setStatusMessage('Audit saved to your workspace history.');
+        setStatusMessage('Audit saved to your history.');
       }
     } catch (err: unknown) {
       try {
         handleFirestoreError(err, OperationType.WRITE, 'audits');
       } catch (formatted) {
-        setErrorMessage(
-          formatted instanceof Error ? formatted.message : 'Unable to save audit.'
-        );
+        setErrorMessage(formatted instanceof Error ? formatted.message : 'Unable to save audit.');
       }
     } finally {
       setIsSaving(false);
@@ -463,7 +449,7 @@ export default function App() {
       if (!signedIn) return;
 
       const now = new Date().toISOString();
-      const trimmedName = (workspaceName.trim() || `${clientBrand} Audit Workspace`).slice(0, 120);
+      const trimmedName = (workspaceName.trim() || `${clientBrand} Brand Audit`).slice(0, 120);
       const payload = {
         ownerId: signedIn.uid,
         name: trimmedName,
@@ -511,17 +497,13 @@ export default function App() {
     setErrorMessage(null);
     try {
       await deleteDoc(doc(db, 'audits', auditId));
-      if (activeAuditId === auditId) {
-        setActiveAuditId(null);
-      }
-      setStatusMessage('Saved audit removed.');
+      if (activeAuditId === auditId) setActiveAuditId(null);
+      setStatusMessage('Audit deleted.');
     } catch (err: unknown) {
       try {
         handleFirestoreError(err, OperationType.DELETE, `audits/${auditId}`);
       } catch (formatted) {
-        setErrorMessage(
-          formatted instanceof Error ? formatted.message : 'Unable to delete audit.'
-        );
+        setErrorMessage(formatted instanceof Error ? formatted.message : 'Unable to delete audit.');
       }
     }
   };
@@ -530,10 +512,8 @@ export default function App() {
     setErrorMessage(null);
     try {
       await deleteDoc(doc(db, 'workspaces', workspaceId));
-      if (activeWorkspaceId === workspaceId) {
-        setActiveWorkspaceId(null);
-      }
-      setStatusMessage('Saved workspace removed.');
+      if (activeWorkspaceId === workspaceId) setActiveWorkspaceId(null);
+      setStatusMessage('Workspace deleted.');
     } catch (err: unknown) {
       try {
         handleFirestoreError(err, OperationType.DELETE, `workspaces/${workspaceId}`);
@@ -555,7 +535,7 @@ export default function App() {
     setWeakThreshold(ws.weakThreshold);
     setKeywords(ws.keywords);
     setActiveTab('studio');
-    setStatusMessage(`Loaded workspace "${ws.name}".`);
+    setStatusMessage(`Loaded "${ws.name}".`);
     void runAudit({
       clientBrand: ws.clientBrand,
       competitors: ws.competitors,
@@ -576,14 +556,14 @@ export default function App() {
     setSeed(audit.seed);
     setSwotFilter('all');
     setActiveTab('studio');
-    setStatusMessage(`Viewing saved audit "${audit.title}".`);
+    setStatusMessage(`Opened "${audit.title}".`);
   };
 
   const handleAddKeyword = () => {
     const cleaned = newKeyword.trim().replace(/\s+/g, ' ');
     if (!cleaned) return;
     if (keywords.some((k) => k.keyword.toLowerCase() === cleaned.toLowerCase())) {
-      setErrorMessage(`Keyword "${cleaned}" is already in the list.`);
+      setErrorMessage(`"${cleaned}" is already in your keyword list.`);
       return;
     }
     setErrorMessage(null);
@@ -603,7 +583,7 @@ export default function App() {
     const text = await file.text();
     const parsed = parseCsvKeywords(text);
     if (!parsed.length) {
-      setErrorMessage('No valid keywords found in CSV. Ensure a "keyword" column is present.');
+      setErrorMessage('No valid keywords found in CSV. Include a "keyword" header column.');
       return;
     }
     setErrorMessage(null);
@@ -618,7 +598,7 @@ export default function App() {
       const additions = extracted.filter((item) => !existing.has(item.keyword.toLowerCase()));
       return [...prev, ...additions].slice(0, 100);
     });
-    setStatusMessage(`Added ${extracted.length} extracted keyword(s) to your audit list.`);
+    setStatusMessage(`Added ${extracted.length} keywords to your list.`);
   };
 
   const handleReplaceWithExtractedKeywords = (
@@ -626,14 +606,13 @@ export default function App() {
     detectedBrand?: string | null
   ) => {
     if (!extracted.length) return;
-    const nextBrand =
-      detectedBrand && !clientBrand.trim() ? detectedBrand : clientBrand;
+    const nextBrand = detectedBrand && !clientBrand.trim() ? detectedBrand : clientBrand;
     if (detectedBrand && !clientBrand.trim()) {
       setClientBrand(detectedBrand);
     }
     const trimmed = extracted.slice(0, 100);
     setKeywords(trimmed);
-    setStatusMessage(`Loaded ${trimmed.length} extracted keywords and ran GEO audit.`);
+    setStatusMessage(`Running audit with ${trimmed.length} discovered keywords.`);
     void runAudit({ clientBrand: nextBrand, keywords: trimmed });
   };
 
@@ -667,89 +646,79 @@ export default function App() {
     setTimeout(() => setCopiedMd(false), 1800);
   };
 
+  const clientAuthority = useMemo(
+    () => report?.authorityScores.find((s) => s.isClient) ?? null,
+    [report]
+  );
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      {/* Top Navigation */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-400 ring-1 ring-indigo-500/40">
-              <Target className="h-5 w-5" />
+    <div className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F]">
+      {/* Translucent Apple-Style Navigation Bar */}
+      <header className="apple-nav sticky top-0 z-30">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-5 py-3 sm:px-8">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#1D1D1F] text-white shadow-xs">
+              <Compass className="h-4 w-4" />
             </div>
-            <div>
-              <h1 className="text-base font-semibold tracking-tight text-white">
-                GEO Audit Studio
-              </h1>
-              <p className="text-xs text-slate-400">
-                Generative Engine Optimization &amp; Brand Authority Intelligence
-              </p>
-            </div>
+            <span className="text-[16px] font-semibold tracking-[-0.02em] text-[#1D1D1F]">
+              GEO Audit
+            </span>
           </div>
 
-          <nav className="flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-900/80 p-1">
-            <button
-              type="button"
-              onClick={() => setActiveTab('studio')}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                activeTab === 'studio'
-                  ? 'bg-indigo-500 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <BarChart3 className="h-3.5 w-3.5" />
-              Audit Studio
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('audits')}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                activeTab === 'audits'
-                  ? 'bg-indigo-500 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <History className="h-3.5 w-3.5" />
-              Saved Audits
-              {savedAudits.length > 0 && (
-                <span className="rounded-full bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-200">
-                  {savedAudits.length}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('workspaces')}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                activeTab === 'workspaces'
-                  ? 'bg-indigo-500 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <FolderKanban className="h-3.5 w-3.5" />
-              Workspaces
-              {savedWorkspaces.length > 0 && (
-                <span className="rounded-full bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-200">
-                  {savedWorkspaces.length}
-                </span>
-              )}
-            </button>
+          {/* macOS-Style Segmented Control */}
+          <nav
+            aria-label="Primary sections"
+            className="inline-flex items-center rounded-full bg-[#E8E8ED] p-1"
+          >
+            {(
+              [
+                { id: 'studio', label: 'Overview', count: 0 },
+                { id: 'audits', label: 'Saved Audits', count: savedAudits.length },
+                { id: 'workspaces', label: 'Workspaces', count: savedWorkspaces.length },
+              ] as const
+            ).map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-medium transition ${
+                    active
+                      ? 'bg-white text-[#1D1D1F] shadow-xs'
+                      : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                  }`}
+                >
+                  {tab.label}
+                  {tab.count > 0 && (
+                    <span
+                      className={`tabular-nums rounded-full px-1.5 py-0.5 text-[11px] ${
+                        active ? 'bg-[#F5F5F7] text-[#1D1D1F]' : 'bg-black/[0.06] text-[#6E6E73]'
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </nav>
 
+          {/* Account Controls */}
           <div className="flex items-center gap-2.5">
             {authReady && user ? (
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-3">
                 <div className="hidden text-right sm:block">
-                  <p className="text-xs font-medium text-slate-200">
+                  <p className="text-[13px] font-medium text-[#1D1D1F]">
                     {user.displayName || 'Signed In'}
                   </p>
-                  <p className="text-[11px] text-slate-400">{user.email}</p>
+                  <p className="text-[11px] text-[#86868B]">{user.email}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => void signOutUser()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-600 hover:text-white"
+                  className="apple-btn-secondary px-3.5 py-1.5 text-[12px]"
                 >
-                  <LogOut className="h-3.5 w-3.5" />
                   Sign out
                 </button>
               </div>
@@ -757,9 +726,8 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => void handleSignInClick()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-slate-200"
+                className="apple-btn-secondary px-4 py-1.5 text-[13px]"
               >
-                <LogIn className="h-3.5 w-3.5" />
                 Sign in with Google
               </button>
             )}
@@ -767,18 +735,16 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-        {/* Notifications & Embedded Sign-In Fallback */}
+      <main className="mx-auto max-w-[1280px] px-5 py-8 sm:px-8">
+        {/* Embedded Webview Sign-In Fallback */}
         {(needsExternalSignIn || isEmbeddedPreview()) && !user && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-3 text-xs text-indigo-200">
-            <span>
-              To sign in and save audits across sessions, open this workspace in a full browser tab.
-            </span>
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-5 py-3.5 text-[13px] text-[#6E6E73] shadow-xs ring-1 ring-black/[0.06]">
+            <span>Open in a full browser tab to sign in and keep your audits synced.</span>
             <a
               href={getStandaloneUrl()}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-500 px-3 py-1.5 font-semibold text-white transition hover:bg-indigo-400"
+              className="apple-btn-primary inline-flex items-center gap-1.5 px-4 py-1.5 text-[12px]"
             >
               Open in Browser to Sign In
               <ExternalLink className="h-3.5 w-3.5" />
@@ -786,16 +752,17 @@ export default function App() {
           </div>
         )}
 
+        {/* Alert / Status Banners */}
         {errorMessage && (
           <div
             role="alert"
-            className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
+            className="mb-6 flex items-start justify-between gap-3 rounded-2xl bg-[#FF3B30]/[0.09] px-5 py-3.5 text-[13px] text-[#C81E1E]"
           >
-            <span className="break-all">{errorMessage}</span>
+            <span className="break-words">{errorMessage}</span>
             <button
               type="button"
               onClick={() => setErrorMessage(null)}
-              className="shrink-0 font-semibold text-rose-300 hover:text-white"
+              className="shrink-0 font-medium hover:underline"
             >
               Dismiss
             </button>
@@ -803,751 +770,843 @@ export default function App() {
         )}
 
         {statusMessage && (
-          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">
-            <span className="flex items-center gap-2">
-              <BookmarkCheck className="h-4 w-4 text-emerald-400" />
+          <div className="mb-6 flex items-center justify-between gap-3 rounded-2xl bg-[#34C759]/[0.12] px-5 py-3 text-[13px] text-[#1D7A34]">
+            <span className="flex items-center gap-2 font-medium">
+              <Check className="h-4 w-4" />
               {statusMessage}
             </span>
             <button
               type="button"
               onClick={() => setStatusMessage(null)}
-              className="text-emerald-300 hover:text-white"
+              className="text-[12px] font-medium opacity-75 hover:opacity-100"
             >
               Dismiss
             </button>
           </div>
         )}
 
-        {/* STUDIO TAB */}
+        {/* OVERVIEW / STUDIO TAB */}
         {activeTab === 'studio' && (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Left Configuration Panel */}
-            <aside className="space-y-5 lg:col-span-4">
-              <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-                <div className="mb-4 flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-white">Audit Configuration</h2>
+          <>
+            {/* Editorial Page Header */}
+            <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-[13px] font-medium text-[#6E6E73]">
+                  AI Search Brand Authority
+                </p>
+                <h1 className="mt-0.5 text-[30px] leading-tight font-semibold tracking-[-0.03em] text-[#1D1D1F] sm:text-[34px]">
+                  {report ? report.clientBrand : clientBrand || 'New Brand Audit'}
+                </h1>
+                {report && (
+                  <p className="mt-1 text-[14px] text-[#6E6E73]">
+                    Benchmarked against {report.competitors.join(', ')} across{' '}
+                    {report.totalKeywords} keywords
+                    {clientAuthority && (
+                      <>
+                        {' '}
+                        · Authority Score{' '}
+                        <span className="tabular-nums font-semibold text-[#1D1D1F]">
+                          {clientAuthority.authorityIndex.toFixed(1)}/100
+                        </span>
+                      </>
+                    )}
+                  </p>
+                )}
+              </div>
+
+              {report && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyMarkdown()}
+                    className="apple-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 text-[13px]"
+                  >
+                    {copiedMd ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-[#248A3D]" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5 text-[#6E6E73]" />
+                        Copy Report
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      triggerFileDownload(
+                        `${report.clientBrand.toLowerCase().replace(/\s+/g, '-')}-geo-audit.md`,
+                        formatReportAsMarkdown(report),
+                        'text/markdown'
+                      )
+                    }
+                    className="apple-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 text-[13px]"
+                  >
+                    <Download className="h-3.5 w-3.5 text-[#6E6E73]" />
+                    Markdown
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      triggerFileDownload(
+                        `${report.clientBrand.toLowerCase().replace(/\s+/g, '-')}-geo-audit.json`,
+                        formatReportAsJson(report),
+                        'application/json'
+                      )
+                    }
+                    className="apple-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 text-[13px]"
+                  >
+                    JSON
+                  </button>
                   <button
                     type="button"
                     disabled={isSaving}
-                    onClick={() => void handleSaveWorkspace()}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-indigo-500/60 hover:text-white disabled:opacity-50"
+                    onClick={() => void handleSaveAudit()}
+                    className="apple-btn-primary px-5 py-2 text-[13px] disabled:opacity-50"
                   >
-                    <Save className="h-3.5 w-3.5" />
-                    {activeWorkspaceId ? 'Update Preset' : 'Save Preset'}
+                    {activeAuditId ? 'Save Notes' : 'Save Audit'}
                   </button>
                 </div>
+              )}
+            </div>
 
-                <div className="space-y-3.5">
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-400">
-                      Workspace Name
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={120}
-                      value={workspaceName}
-                      onChange={(e) => setWorkspaceName(e.target.value)}
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-400">
-                      Client Brand
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={100}
-                      value={clientBrand}
-                      onChange={(e) => setClientBrand(e.target.value)}
-                      placeholder="e.g. VectraDB"
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-400">
-                      Competitors (comma-separated)
-                    </label>
-                    <input
-                      type="text"
-                      value={competitorsText}
-                      onChange={(e) => setCompetitorsText(e.target.value)}
-                      placeholder="Pinecone, Weaviate, Qdrant"
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-xs font-medium text-slate-400">
-                      Generative Engines to Probe
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      {ALL_ENGINES.map((engine) => {
-                        const active = selectedEngines.includes(engine.id);
-                        return (
-                          <button
-                            key={engine.id}
-                            type="button"
-                            onClick={() => toggleEngine(engine.id)}
-                            className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-                              active
-                                ? 'border-indigo-500 bg-indigo-500/20 text-indigo-200'
-                                : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700'
-                            }`}
-                          >
-                            {engine.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2.5 pt-1">
-                    <div>
-                      <label className="mb-1 block text-[11px] font-medium text-slate-400">
-                        Strong ≥
-                      </label>
-                      <input
-                        type="number"
-                        min={10}
-                        max={95}
-                        value={strongThreshold}
-                        onChange={(e) => setStrongThreshold(Number(e.target.value))}
-                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-white outline-none focus:border-indigo-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-[11px] font-medium text-slate-400">
-                        Weak &lt;
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        max={85}
-                        value={weakThreshold}
-                        onChange={(e) => setWeakThreshold(Number(e.target.value))}
-                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-white outline-none focus:border-indigo-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-[11px] font-medium text-slate-400">
-                        Run Seed
-                      </label>
-                      <input
-                        type="number"
-                        value={seed}
-                        onChange={(e) => setSeed(Number(e.target.value) || 0)}
-                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-white outline-none focus:border-indigo-500"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              {/* Website & Client Asset Keyword Extractor */}
-              <KeywordExtractorPanel
-                clientBrand={clientBrand}
-                onUseDetectedBrand={(brand) => {
-                  setClientBrand(brand);
-                  setStatusMessage(`Client brand set to "${brand}".`);
-                }}
-                onAppendKeywords={handleAppendExtractedKeywords}
-                onReplaceAndRun={handleReplaceWithExtractedKeywords}
-              />
-
-              {/* Keyword Dataset Manager */}
-              <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-semibold text-white">
-                    Keywords ({keywords.length})
-                  </h2>
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      ref={csvInputRef}
-                      type="file"
-                      accept=".csv,text/csv"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) void handleCsvUpload(file);
-                        e.target.value = '';
-                      }}
-                    />
+            <div className="grid grid-cols-1 gap-7 lg:grid-cols-12">
+              {/* Left Sidebar: Setup, Discovery & Keywords */}
+              <aside className="space-y-6 lg:col-span-4">
+                {/* Brand & Competitors Sheet */}
+                <section className="apple-card p-6">
+                  <div className="mb-4 flex items-center justify-between">
+                    <h2 className="text-[16px] font-semibold text-[#1D1D1F]">
+                      Brand &amp; Rivals
+                    </h2>
                     <button
                       type="button"
-                      onClick={() => csvInputRef.current?.click()}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-indigo-500/60 hover:text-white"
+                      disabled={isSaving}
+                      onClick={() => void handleSaveWorkspace()}
+                      className="text-[13px] font-medium text-[#0071E3] transition hover:underline disabled:opacity-40"
                     >
-                      <Upload className="h-3.5 w-3.5" />
-                      Import CSV
+                      {activeWorkspaceId ? 'Update Preset' : 'Save Preset'}
                     </button>
                   </div>
-                </div>
 
-                {/* Add keyword mini-form */}
-                <div className="mb-3 space-y-2 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-                  <input
-                    type="text"
-                    value={newKeyword}
-                    onChange={(e) => setNewKeyword(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') handleAddKeyword();
-                    }}
-                    placeholder="Add target keyword or topic..."
-                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white outline-none focus:border-indigo-500"
-                  />
-                  <div className="grid grid-cols-3 gap-1.5">
-                    <select
-                      value={newIntent}
-                      onChange={(e) => setNewIntent(e.target.value as SearchIntent)}
-                      className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-[11px] text-slate-200 outline-none"
-                    >
-                      <option value="commercial">commercial</option>
-                      <option value="informational">informational</option>
-                      <option value="transactional">transactional</option>
-                      <option value="navigational">navigational</option>
-                    </select>
-                    <input
-                      type="number"
-                      min={0}
-                      value={newVolume}
-                      onChange={(e) => setNewVolume(e.target.value)}
-                      placeholder="Volume"
-                      className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 font-mono text-[11px] text-white outline-none"
-                    />
-                    <input
-                      type="text"
-                      value={newCluster}
-                      onChange={(e) => setNewCluster(e.target.value)}
-                      placeholder="Cluster"
-                      className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-[11px] text-white outline-none"
-                    />
+                  <div className="space-y-4">
+                    <div>
+                      <label
+                        htmlFor="workspace-name-input"
+                        className="mb-1.5 block text-[12px] font-medium text-[#6E6E73]"
+                      >
+                        Project name
+                      </label>
+                      <input
+                        id="workspace-name-input"
+                        type="text"
+                        maxLength={120}
+                        value={workspaceName}
+                        onChange={(e) => setWorkspaceName(e.target.value)}
+                        className="apple-input px-3.5 py-2.5 text-[14px]"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="client-brand-input"
+                        className="mb-1.5 block text-[12px] font-medium text-[#6E6E73]"
+                      >
+                        Your brand
+                      </label>
+                      <input
+                        id="client-brand-input"
+                        type="text"
+                        maxLength={100}
+                        value={clientBrand}
+                        onChange={(e) => setClientBrand(e.target.value)}
+                        placeholder="e.g. Nidho"
+                        className="apple-input px-3.5 py-2.5 text-[14px]"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="competitors-input"
+                        className="mb-1.5 block text-[12px] font-medium text-[#6E6E73]"
+                      >
+                        Competitors
+                      </label>
+                      <input
+                        id="competitors-input"
+                        type="text"
+                        value={competitorsText}
+                        onChange={(e) => setCompetitorsText(e.target.value)}
+                        placeholder="Separate names with commas"
+                        className="apple-input px-3.5 py-2.5 text-[14px]"
+                      />
+                    </div>
+
+                    <div>
+                      <span className="mb-2 block text-[12px] font-medium text-[#6E6E73]">
+                        AI engines
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {ALL_ENGINES.map((engine) => {
+                          const active = selectedEngines.includes(engine.id);
+                          return (
+                            <button
+                              key={engine.id}
+                              type="button"
+                              onClick={() => toggleEngine(engine.id)}
+                              className={`rounded-full px-3.5 py-1.5 text-[13px] font-medium transition ${
+                                active
+                                  ? 'bg-[#1D1D1F] text-white'
+                                  : 'bg-[#F5F5F7] text-[#6E6E73] hover:bg-[#E8E8ED] hover:text-[#1D1D1F]'
+                              }`}
+                            >
+                              {engine.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Subtle Collapsible Advanced Scoring Settings */}
+                    <div className="border-t border-black/[0.06] pt-3">
+                      <button
+                        type="button"
+                        onClick={() => setShowScoringSettings((prev) => !prev)}
+                        className="flex w-full items-center justify-between text-[12px] font-medium text-[#6E6E73] hover:text-[#1D1D1F]"
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <SlidersHorizontal className="h-3.5 w-3.5" />
+                          Scoring settings
+                        </span>
+                        {showScoringSettings ? (
+                          <ChevronUp className="h-3.5 w-3.5" />
+                        ) : (
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+
+                      {showScoringSettings && (
+                        <div className="mt-3 grid grid-cols-3 gap-2.5">
+                          <div>
+                            <label className="mb-1 block text-[11px] text-[#86868B]">
+                              Strong min
+                            </label>
+                            <input
+                              type="number"
+                              min={10}
+                              max={95}
+                              value={strongThreshold}
+                              onChange={(e) => setStrongThreshold(Number(e.target.value))}
+                              className="apple-input tabular-nums px-3 py-2 text-[13px]"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] text-[#86868B]">
+                              Gap max
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={85}
+                              value={weakThreshold}
+                              onChange={(e) => setWeakThreshold(Number(e.target.value))}
+                              className="apple-input tabular-nums px-3 py-2 text-[13px]"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] text-[#86868B]">
+                              Sample ID
+                            </label>
+                            <input
+                              type="number"
+                              value={seed}
+                              onChange={(e) => setSeed(Number(e.target.value) || 0)}
+                              className="apple-input tabular-nums px-3 py-2 text-[13px]"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleAddKeyword}
-                    className="flex w-full items-center justify-center gap-1 rounded-lg border border-slate-700 bg-slate-800 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Add Keyword
-                  </button>
-                </div>
+                </section>
 
-                <div className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
-                  {keywords.map((kw, index) => (
-                    <div
-                      key={`${kw.keyword}-${index}`}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-slate-950/60 px-2.5 py-2 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-slate-200">{kw.keyword}</p>
-                        <p className="text-[11px] text-slate-500">
-                          {kw.intent} · {kw.topicCluster} ·{' '}
-                          {kw.monthlySearchVolume.toLocaleString('en-US')}/mo
-                        </p>
+                {/* Website & Asset Keyword Discovery */}
+                <KeywordExtractorPanel
+                  clientBrand={clientBrand}
+                  onUseDetectedBrand={(brand) => {
+                    setClientBrand(brand);
+                    setStatusMessage(`Brand updated to "${brand}".`);
+                  }}
+                  onAppendKeywords={handleAppendExtractedKeywords}
+                  onReplaceAndRun={handleReplaceWithExtractedKeywords}
+                />
+
+                {/* Keywords List Sheet */}
+                <section className="apple-card p-6">
+                  <div className="mb-4 flex items-center justify-between gap-2">
+                    <h2 className="text-[16px] font-semibold text-[#1D1D1F]">
+                      Keywords{' '}
+                      <span className="tabular-nums font-normal text-[#86868B]">
+                        ({keywords.length})
+                      </span>
+                    </h2>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        ref={csvInputRef}
+                        type="file"
+                        accept=".csv,text/csv"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) void handleCsvUpload(file);
+                          e.target.value = '';
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => csvInputRef.current?.click()}
+                        className="apple-btn-secondary inline-flex items-center gap-1 px-3 py-1.5 text-[12px]"
+                      >
+                        <Upload className="h-3 w-3 text-[#6E6E73]" />
+                        CSV
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowAddKeyword((prev) => !prev)}
+                        className="inline-flex items-center gap-1 rounded-full bg-[#0071E3]/10 px-3 py-1.5 text-[12px] font-medium text-[#0071E3] transition hover:bg-[#0071E3]/15"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add
+                      </button>
+                    </div>
+                  </div>
+
+                  {showAddKeyword && (
+                    <div className="mb-4 space-y-2.5 rounded-2xl bg-[#F5F5F7] p-3.5">
+                      <input
+                        type="text"
+                        value={newKeyword}
+                        onChange={(e) => setNewKeyword(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleAddKeyword();
+                        }}
+                        placeholder="Keyword or topic phrase…"
+                        className="w-full rounded-xl bg-white px-3 py-2 text-[13px] text-[#1D1D1F] shadow-2xs outline-none ring-1 ring-black/[0.06] focus:ring-2 focus:ring-[#0071E3]/40"
+                      />
+                      <div className="grid grid-cols-3 gap-2">
+                        <select
+                          value={newIntent}
+                          onChange={(e) => setNewIntent(e.target.value as SearchIntent)}
+                          className="rounded-xl bg-white px-2.5 py-2 text-[12px] text-[#1D1D1F] ring-1 ring-black/[0.06] outline-none"
+                        >
+                          <option value="commercial">Commercial</option>
+                          <option value="informational">Informational</option>
+                          <option value="transactional">Transactional</option>
+                          <option value="navigational">Navigational</option>
+                        </select>
+                        <input
+                          type="number"
+                          min={0}
+                          value={newVolume}
+                          onChange={(e) => setNewVolume(e.target.value)}
+                          placeholder="Volume"
+                          className="tabular-nums rounded-xl bg-white px-2.5 py-2 text-[12px] text-[#1D1D1F] ring-1 ring-black/[0.06] outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={newCluster}
+                          onChange={(e) => setNewCluster(e.target.value)}
+                          placeholder="Topic"
+                          className="rounded-xl bg-white px-2.5 py-2 text-[12px] text-[#1D1D1F] ring-1 ring-black/[0.06] outline-none"
+                        />
                       </div>
                       <button
                         type="button"
-                        onClick={() =>
-                          setKeywords((prev) => prev.filter((_, idx) => idx !== index))
-                        }
-                        aria-label={`Remove ${kw.keyword}`}
-                        className="shrink-0 rounded p-1 text-slate-500 hover:bg-slate-800 hover:text-rose-400"
+                        onClick={handleAddKeyword}
+                        className="apple-btn-primary w-full py-2 text-[12px]"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        Add to list
                       </button>
                     </div>
-                  ))}
-                </div>
+                  )}
 
-                <div className="mt-4 flex gap-2">
+                  <div className="soft-scroll max-h-64 divide-y divide-black/[0.05] overflow-y-auto pr-1">
+                    {keywords.map((kw, index) => (
+                      <div
+                        key={`${kw.keyword}-${index}`}
+                        className="group flex items-center justify-between gap-2 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-medium text-[#1D1D1F]">
+                            {kw.keyword}
+                          </p>
+                          <p className="tabular-nums text-[11px] capitalize text-[#86868B]">
+                            {kw.intent} · {kw.topicCluster.replace(/-/g, ' ')} ·{' '}
+                            {kw.monthlySearchVolume.toLocaleString('en-US')}/mo
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setKeywords((prev) => prev.filter((_, idx) => idx !== index))
+                          }
+                          aria-label={`Remove ${kw.keyword}`}
+                          className="shrink-0 rounded-full p-1.5 text-[#86868B] opacity-70 transition hover:bg-[#FF3B30]/10 hover:text-[#D70015] group-hover:opacity-100"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
                   <button
                     type="button"
                     disabled={isRunning || keywords.length === 0}
                     onClick={() => void runAudit()}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/20 transition hover:bg-indigo-400 disabled:opacity-50"
+                    className="apple-btn-primary mt-5 w-full py-3 text-[14px] font-semibold disabled:opacity-40"
                   >
-                    <Play className="h-4 w-4" />
-                    {isRunning ? 'Running Audit...' : 'Run GEO Audit'}
+                    {isRunning ? 'Analyzing…' : 'Run Brand Audit'}
                   </button>
-                </div>
-              </section>
-            </aside>
+                </section>
+              </aside>
 
-            {/* Right Results Canvas */}
-            <div className="space-y-6 lg:col-span-8">
-              {report ? (
-                <>
-                  {/* Action Bar */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 px-5 py-3.5">
-                    <div>
-                      <h2 className="text-base font-semibold text-white">
-                        {report.clientBrand} — Competitive GEO Report
-                      </h2>
-                      <p className="text-xs text-slate-400">
-                        {report.totalKeywords} keywords · {report.enginesProbed.length} engines ·
-                        Seed #{report.seed}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void handleCopyMarkdown()}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
-                      >
-                        {copiedMd ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-emerald-400" />
-                            Copied
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5" />
-                            Copy MD
-                          </>
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          triggerFileDownload(
-                            `${report.clientBrand.toLowerCase().replace(/\s+/g, '-')}-geo-audit.md`,
-                            formatReportAsMarkdown(report),
-                            'text/markdown'
-                          )
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
-                      >
-                        <FileText className="h-3.5 w-3.5" />
-                        .md
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          triggerFileDownload(
-                            `${report.clientBrand.toLowerCase().replace(/\s+/g, '-')}-geo-audit.json`,
-                            formatReportAsJson(report),
-                            'application/json'
-                          )
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
-                      >
-                        <FileJson className="h-3.5 w-3.5" />
-                        .json
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isSaving}
-                        onClick={() => void handleSaveAudit()}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
-                      >
-                        <Save className="h-3.5 w-3.5" />
-                        {activeAuditId ? 'Save Notes' : 'Save Audit'}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Executive Insights */}
-                  {report.keyInsights.length > 0 && (
-                    <section className="rounded-2xl border border-indigo-500/20 bg-indigo-500/5 p-5">
-                      <h3 className="mb-2.5 text-xs font-semibold tracking-wider text-indigo-300 uppercase">
-                        Executive Insights
-                      </h3>
-                      <ul className="space-y-1.5 text-sm text-slate-200">
-                        {report.keyInsights.map((insight, idx) => (
-                          <li key={idx} className="flex items-start gap-2">
-                            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-400" />
-                            <span>{insight}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
-                  )}
-
-                  {/* SWOT Quadrant Summary Cards */}
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    {(['strength', 'weakness', 'opportunity', 'threat'] as SwotCategory[]).map(
-                      (cat) => {
-                        const meta = SWOT_META[cat];
-                        const Icon = meta.icon;
-                        const count = report.swotSummary[cat] ?? 0;
-                        const share =
-                          report.totalKeywords > 0
-                            ? ((count / report.totalKeywords) * 100).toFixed(0)
-                            : '0';
-                        const isSelected = swotFilter === cat;
-                        return (
-                          <button
-                            key={cat}
-                            type="button"
-                            onClick={() => setSwotFilter(isSelected ? 'all' : cat)}
-                            className={`rounded-2xl border p-4 text-left transition ${meta.card} ${
-                              isSelected ? 'ring-2 ring-indigo-400' : ''
-                            }`}
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs font-medium text-slate-300">
-                                {meta.label}
-                              </span>
-                              <Icon className="h-4 w-4 text-slate-300" />
-                            </div>
-                            <div className="mt-2 flex items-baseline gap-2">
-                              <span className="font-mono text-2xl font-bold text-white">
-                                {count}
-                              </span>
-                              <span className="text-xs text-slate-400">{share}%</span>
-                            </div>
-                          </button>
-                        );
-                      }
-                    )}
-                  </div>
-
-                  {/* Brand Authority Leaderboard */}
-                  <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
-                    <div className="border-b border-slate-800 px-5 py-3.5">
-                      <h3 className="text-sm font-semibold text-white">
-                        Brand Authority Leaderboard
-                      </h3>
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
-                        <thead className="border-b border-slate-800 bg-slate-950/60 text-[11px] text-slate-400 uppercase">
-                          <tr>
-                            <th className="px-4 py-3">#</th>
-                            <th className="px-4 py-3">Brand</th>
-                            <th className="px-4 py-3">Authority Index</th>
-                            <th className="px-4 py-3 text-right">Citation</th>
-                            <th className="px-4 py-3 text-right">Mention</th>
-                            <th className="px-4 py-3 text-right">Sentiment</th>
-                            <th className="px-4 py-3 text-right">SERP Vis.</th>
-                            <th className="px-4 py-3 text-right">AIO Cite</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-800/70">
-                          {report.authorityScores.map((score, idx) => (
-                            <tr
-                              key={score.brand}
-                              className={score.isClient ? 'bg-indigo-500/10' : ''}
-                            >
-                              <td className="px-4 py-3 font-mono text-slate-400">{idx + 1}</td>
-                              <td className="px-4 py-3 font-medium text-white">
-                                {score.brand}
-                                {score.isClient && (
-                                  <span className="ml-2 rounded-full bg-indigo-500/20 px-2 py-0.5 text-[10px] font-semibold text-indigo-300">
-                                    Client
-                                  </span>
-                                )}
-                              </td>
-                              <td className="px-4 py-3">
-                                <div className="flex items-center gap-2.5">
-                                  <span className="w-10 font-mono font-semibold text-white">
-                                    {score.authorityIndex.toFixed(1)}
-                                  </span>
-                                  <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-800">
-                                    <div
-                                      className={`h-full rounded-full ${
-                                        score.isClient ? 'bg-indigo-400' : 'bg-slate-400'
-                                      }`}
-                                      style={{ width: `${Math.min(100, score.authorityIndex)}%` }}
-                                    />
-                                  </div>
-                                </div>
-                              </td>
-                              <td className="px-4 py-3 text-right font-mono text-slate-300">
-                                {(score.citationRate * 100).toFixed(1)}%
-                              </td>
-                              <td className="px-4 py-3 text-right font-mono text-slate-300">
-                                {(score.mentionRate * 100).toFixed(1)}%
-                              </td>
-                              <td className="px-4 py-3 text-right font-mono text-slate-300">
-                                {score.avgSentimentScore >= 0 ? '+' : ''}
-                                {score.avgSentimentScore.toFixed(2)}
-                              </td>
-                              <td className="px-4 py-3 text-right font-mono text-slate-300">
-                                {score.serpVisibilityScore.toFixed(1)}
-                              </td>
-                              <td className="px-4 py-3 text-right font-mono text-slate-300">
-                                {(score.aiOverviewCitationRate * 100).toFixed(1)}%
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </section>
-
-                  {/* Comparative Keyword Positioning Matrix */}
-                  <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-3.5">
-                      <div>
-                        <h3 className="text-sm font-semibold text-white">
-                          Comparative Keyword Positioning Matrix
-                        </h3>
-                        <p className="text-[11px] text-slate-400">
-                          Click any row to inspect rationale, rival breakdown, and GEO action plan
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <div className="relative">
-                          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-                          <input
-                            type="text"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Filter keywords..."
-                            className="rounded-lg border border-slate-700 bg-slate-950 py-1.5 pr-3 pl-8 text-xs text-white outline-none focus:border-indigo-500"
-                          />
-                        </div>
-                        {swotFilter !== 'all' && (
-                          <button
-                            type="button"
-                            onClick={() => setSwotFilter('all')}
-                            className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs text-slate-300 hover:text-white"
-                          >
-                            Clear filter
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="divide-y divide-slate-800/70">
-                      {filteredKeywords.map((kp) => {
-                        const isExpanded = expandedKeyword === kp.keyword;
-                        const badgeClass = SWOT_META[kp.swotCategory].badge;
-                        return (
-                          <div key={kp.keyword} className="transition hover:bg-slate-800/30">
+              {/* Right Column: Clean Executive Report */}
+              <div className="space-y-6 lg:col-span-8">
+                {report ? (
+                  <>
+                    {/* SWOT Quadrant Cards */}
+                    <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+                      {(['strength', 'weakness', 'opportunity', 'threat'] as SwotCategory[]).map(
+                        (cat) => {
+                          const style = SWOT_STYLE[cat];
+                          const count = report.swotSummary[cat] ?? 0;
+                          const share =
+                            report.totalKeywords > 0
+                              ? Math.round((count / report.totalKeywords) * 100)
+                              : 0;
+                          const isSelected = swotFilter === cat;
+                          return (
                             <button
+                              key={cat}
                               type="button"
-                              onClick={() =>
-                                setExpandedKeyword(isExpanded ? null : kp.keyword)
-                              }
-                              className="grid w-full grid-cols-12 items-center gap-2 px-5 py-3.5 text-left text-xs"
+                              onClick={() => setSwotFilter(isSelected ? 'all' : cat)}
+                              className={`apple-card-interactive p-5 text-left ${
+                                isSelected ? style.activeRing : ''
+                              }`}
                             >
-                              <div className="col-span-12 sm:col-span-4">
-                                <p className="font-medium text-white">{kp.keyword}</p>
-                                <p className="text-[11px] text-slate-500">
-                                  {kp.topicCluster} · {kp.intent} ·{' '}
-                                  {kp.monthlySearchVolume.toLocaleString('en-US')}/mo
-                                </p>
-                              </div>
-                              <div className="col-span-3 font-mono text-slate-300 sm:col-span-1">
-                                {kp.clientSerpRank ? `#${kp.clientSerpRank}` : '—'}
-                              </div>
-                              <div className="col-span-3 font-mono font-semibold text-white sm:col-span-2">
-                                {kp.clientLlmVisibility.toFixed(1)}
-                                <span className="ml-1 text-[10px] font-normal text-slate-500">
-                                  GEO
+                              <div className="flex items-center gap-2">
+                                <span className={`h-2 w-2 rounded-full ${style.dot}`} />
+                                <span className="text-[13px] font-medium text-[#6E6E73]">
+                                  {style.label}
                                 </span>
                               </div>
-                              <div className="col-span-6 truncate text-slate-300 sm:col-span-2">
-                                {kp.topCompetitor || '—'}{' '}
-                                <span className="font-mono text-slate-400">
-                                  ({kp.topCompetitorLlmVisibility.toFixed(1)})
+                              <div className="mt-3 flex items-baseline gap-2">
+                                <span className="tabular-nums text-[30px] leading-none font-semibold tracking-[-0.03em] text-[#1D1D1F]">
+                                  {count}
                                 </span>
-                              </div>
-                              <div className="col-span-4 flex items-center gap-1 font-mono sm:col-span-1">
-                                {kp.visibilityGap >= 0 ? (
-                                  <ArrowUpRight className="h-3.5 w-3.5 text-emerald-400" />
-                                ) : (
-                                  <ArrowDownRight className="h-3.5 w-3.5 text-rose-400" />
-                                )}
-                                <span
-                                  className={
-                                    kp.visibilityGap >= 0 ? 'text-emerald-300' : 'text-rose-300'
-                                  }
-                                >
-                                  {kp.visibilityGap >= 0 ? '+' : ''}
-                                  {kp.visibilityGap.toFixed(1)}
+                                <span className="tabular-nums text-[12px] font-medium text-[#86868B]">
+                                  {share}%
                                 </span>
-                              </div>
-                              <div className="col-span-8 flex items-center justify-end gap-2 sm:col-span-2">
-                                <span
-                                  className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase ${badgeClass}`}
-                                >
-                                  {kp.swotCategory}
-                                </span>
-                                {isExpanded ? (
-                                  <ChevronUp className="h-4 w-4 text-slate-400" />
-                                ) : (
-                                  <ChevronDown className="h-4 w-4 text-slate-400" />
-                                )}
                               </div>
                             </button>
+                          );
+                        }
+                      )}
+                    </div>
 
-                            {isExpanded && (
-                              <div className="border-t border-slate-800/70 bg-slate-950/60 px-5 py-4 text-xs">
-                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                  <div className="space-y-2">
-                                    <p className="font-semibold text-slate-300">
-                                      Diagnostic Rationale
-                                    </p>
-                                    <p className="leading-relaxed text-slate-400">{kp.rationale}</p>
-                                    <p className="pt-1 font-semibold text-indigo-300">
-                                      Recommended GEO Action
-                                    </p>
-                                    <p className="leading-relaxed text-slate-300">
-                                      {kp.recommendedAction}
-                                    </p>
-                                  </div>
-                                  <div>
-                                    <p className="mb-2 font-semibold text-slate-300">
-                                      Competitor Breakdown &amp; Search Telemetry
-                                    </p>
-                                    <p className="mb-2 text-[11px] text-slate-400">
-                                      Client Search Clicks:{' '}
-                                      <span className="font-mono text-slate-200">
-                                        {kp.clientGscClicks.toLocaleString('en-US')}
-                                      </span>{' '}
-                                      · Impressions:{' '}
-                                      <span className="font-mono text-slate-200">
-                                        {kp.clientGscImpressions.toLocaleString('en-US')}
+                    {/* Key Takeaways */}
+                    {report.keyInsights.length > 0 && (
+                      <section className="apple-card p-6">
+                        <h2 className="mb-3 text-[16px] font-semibold text-[#1D1D1F]">
+                          Key Takeaways
+                        </h2>
+                        <ul className="space-y-2.5 text-[14px] leading-relaxed text-[#424245]">
+                          {report.keyInsights.map((insight, idx) => (
+                            <li key={idx} className="flex items-start gap-3">
+                              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3]" />
+                              <span>{insight}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
+
+                    {/* Brand Authority Ranking */}
+                    <section className="apple-card overflow-hidden">
+                      <div className="border-b border-black/[0.06] px-6 py-4">
+                        <h2 className="text-[16px] font-semibold text-[#1D1D1F]">
+                          Brand Authority Ranking
+                        </h2>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-[13px]">
+                          <thead className="border-b border-black/[0.05] bg-[#FAFAFC] text-[11px] font-semibold tracking-wide text-[#86868B] uppercase">
+                            <tr>
+                              <th className="px-6 py-3">Rank</th>
+                              <th className="px-4 py-3">Brand</th>
+                              <th className="px-4 py-3">Authority</th>
+                              <th className="px-4 py-3 text-right">Citations</th>
+                              <th className="px-4 py-3 text-right">Mentions</th>
+                              <th className="px-4 py-3 text-right">Sentiment</th>
+                              <th className="px-6 py-3 text-right">Search Vis.</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-black/[0.05]">
+                            {report.authorityScores.map((score, idx) => (
+                              <tr
+                                key={score.brand}
+                                className={score.isClient ? 'bg-[#0071E3]/[0.04]' : ''}
+                              >
+                                <td className="tabular-nums px-6 py-4 font-medium text-[#86868B]">
+                                  {idx + 1}
+                                </td>
+                                <td className="px-4 py-4 font-semibold text-[#1D1D1F]">
+                                  <span className="inline-flex items-center gap-2">
+                                    {score.brand}
+                                    {score.isClient && (
+                                      <span className="rounded-full bg-[#0071E3]/12 px-2 py-0.5 text-[11px] font-medium text-[#0071E3]">
+                                        You
                                       </span>
-                                    </p>
-                                    <div className="space-y-1.5">
-                                      {kp.competitorPositions.map((cp) => (
-                                        <div
-                                          key={cp.brand}
-                                          className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-1.5"
-                                        >
-                                          <span className="font-medium text-slate-200">
-                                            {cp.brand}
-                                          </span>
-                                          <span className="font-mono text-[11px] text-slate-400">
-                                            GEO {cp.llmVisibilityScore.toFixed(1)} · Cited{' '}
-                                            {cp.citedCount}/{cp.probeCount} · SERP{' '}
-                                            {cp.serpRank ? `#${cp.serpRank}` : '—'}
-                                          </span>
-                                        </div>
-                                      ))}
+                                    )}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-4">
+                                  <div className="flex items-center gap-3">
+                                    <span className="tabular-nums w-9 font-semibold text-[#1D1D1F]">
+                                      {score.authorityIndex.toFixed(1)}
+                                    </span>
+                                    <div className="h-2 w-24 overflow-hidden rounded-full bg-[#E8E8ED]">
+                                      <div
+                                        className={`h-full rounded-full transition-all duration-300 ${
+                                          score.isClient ? 'bg-[#0071E3]' : 'bg-[#AEAEB2]'
+                                        }`}
+                                        style={{
+                                          width: `${Math.min(100, score.authorityIndex)}%`,
+                                        }}
+                                      />
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="tabular-nums px-4 py-4 text-right text-[#424245]">
+                                  {(score.citationRate * 100).toFixed(0)}%
+                                </td>
+                                <td className="tabular-nums px-4 py-4 text-right text-[#424245]">
+                                  {(score.mentionRate * 100).toFixed(0)}%
+                                </td>
+                                <td className="tabular-nums px-4 py-4 text-right text-[#424245]">
+                                  {score.avgSentimentScore >= 0 ? '+' : ''}
+                                  {score.avgSentimentScore.toFixed(2)}
+                                </td>
+                                <td className="tabular-nums px-6 py-4 text-right text-[#424245]">
+                                  {score.serpVisibilityScore.toFixed(0)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+
+                    {/* Keyword Positioning Matrix */}
+                    <section className="apple-card overflow-hidden">
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] px-6 py-4">
+                        <div>
+                          <h2 className="text-[16px] font-semibold text-[#1D1D1F]">
+                            Keyword Positioning
+                          </h2>
+                          <p className="text-[12px] text-[#86868B]">
+                            Select any keyword to view analysis and recommended actions
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="relative">
+                            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#86868B]" />
+                            <input
+                              type="text"
+                              value={searchQuery}
+                              onChange={(e) => setSearchQuery(e.target.value)}
+                              placeholder="Search keywords"
+                              className="rounded-full bg-[#F5F5F7] py-1.5 pr-3.5 pl-8 text-[13px] text-[#1D1D1F] placeholder-[#86868B] outline-none focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30"
+                            />
+                          </div>
+                          {swotFilter !== 'all' && (
+                            <button
+                              type="button"
+                              onClick={() => setSwotFilter('all')}
+                              className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] font-medium text-[#0071E3] hover:bg-[#E8E8ED]"
+                            >
+                              Show all
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="divide-y divide-black/[0.05]">
+                        {filteredKeywords.map((kp) => {
+                          const isExpanded = expandedKeyword === kp.keyword;
+                          const pillClass = SWOT_STYLE[kp.swotCategory].pill;
+                          return (
+                            <div
+                              key={kp.keyword}
+                              className="transition hover:bg-[#FAFAFC]"
+                            >
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedKeyword(isExpanded ? null : kp.keyword)
+                                }
+                                className="grid w-full grid-cols-12 items-center gap-3 px-6 py-4 text-left"
+                              >
+                                <div className="col-span-12 sm:col-span-5">
+                                  <p className="text-[14px] font-medium text-[#1D1D1F]">
+                                    {kp.keyword}
+                                  </p>
+                                  <p className="tabular-nums mt-0.5 text-[12px] capitalize text-[#86868B]">
+                                    {kp.topicCluster.replace(/-/g, ' ')} · {kp.intent} ·{' '}
+                                    {kp.monthlySearchVolume.toLocaleString('en-US')}/mo
+                                  </p>
+                                </div>
+
+                                <div className="col-span-4 sm:col-span-2">
+                                  <p className="tabular-nums text-[14px] font-semibold text-[#1D1D1F]">
+                                    {kp.clientLlmVisibility.toFixed(1)}
+                                  </p>
+                                  <p className="text-[11px] text-[#86868B]">
+                                    AI Score · {kp.clientSerpRank ? `#${kp.clientSerpRank}` : 'Unranked'}
+                                  </p>
+                                </div>
+
+                                <div className="col-span-4 sm:col-span-2">
+                                  <p className="truncate text-[13px] font-medium text-[#424245]">
+                                    {kp.topCompetitor || '—'}
+                                  </p>
+                                  <p className="tabular-nums text-[11px] text-[#86868B]">
+                                    Rival {kp.topCompetitorLlmVisibility.toFixed(1)}
+                                  </p>
+                                </div>
+
+                                <div className="col-span-4 flex items-center justify-end gap-2.5 sm:col-span-3">
+                                  <span
+                                    className={`tabular-nums inline-flex items-center gap-0.5 text-[12px] font-semibold ${
+                                      kp.visibilityGap >= 0
+                                        ? 'text-[#1D7A34]'
+                                        : 'text-[#C81E1E]'
+                                    }`}
+                                  >
+                                    {kp.visibilityGap >= 0 ? (
+                                      <ArrowUpRight className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <ArrowDownRight className="h-3.5 w-3.5" />
+                                    )}
+                                    {kp.visibilityGap >= 0 ? '+' : ''}
+                                    {kp.visibilityGap.toFixed(1)}
+                                  </span>
+                                  <span
+                                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${pillClass}`}
+                                  >
+                                    {kp.swotCategory}
+                                  </span>
+                                  {isExpanded ? (
+                                    <ChevronUp className="h-4 w-4 text-[#86868B]" />
+                                  ) : (
+                                    <ChevronDown className="h-4 w-4 text-[#86868B]" />
+                                  )}
+                                </div>
+                              </button>
+
+                              {isExpanded && (
+                                <div className="border-t border-black/[0.05] bg-[#FAFAFC] px-6 py-5">
+                                  <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                                    <div className="space-y-3">
+                                      <div>
+                                        <p className="text-[11px] font-semibold tracking-wide text-[#86868B] uppercase">
+                                          Why it scored here
+                                        </p>
+                                        <p className="mt-1 text-[13px] leading-relaxed text-[#424245]">
+                                          {kp.rationale}
+                                        </p>
+                                      </div>
+                                      <div>
+                                        <p className="text-[11px] font-semibold tracking-wide text-[#0071E3] uppercase">
+                                          Recommended next step
+                                        </p>
+                                        <p className="mt-1 text-[13px] leading-relaxed text-[#1D1D1F]">
+                                          {kp.recommendedAction}
+                                        </p>
+                                      </div>
+                                    </div>
+
+                                    <div>
+                                      <p className="text-[11px] font-semibold tracking-wide text-[#86868B] uppercase">
+                                        Competitor Comparison
+                                      </p>
+                                      <p className="tabular-nums mt-1 mb-3 text-[12px] text-[#6E6E73]">
+                                        Organic clicks:{' '}
+                                        <strong className="font-medium text-[#1D1D1F]">
+                                          {kp.clientGscClicks.toLocaleString('en-US')}
+                                        </strong>{' '}
+                                        · Impressions:{' '}
+                                        <strong className="font-medium text-[#1D1D1F]">
+                                          {kp.clientGscImpressions.toLocaleString('en-US')}
+                                        </strong>
+                                      </p>
+                                      <div className="space-y-2">
+                                        {kp.competitorPositions.map((cp) => (
+                                          <div
+                                            key={cp.brand}
+                                            className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 text-[12px] ring-1 ring-black/[0.05]"
+                                          >
+                                            <span className="font-medium text-[#1D1D1F]">
+                                              {cp.brand}
+                                            </span>
+                                            <span className="tabular-nums text-[#6E6E73]">
+                                              AI {cp.llmVisibilityScore.toFixed(1)} · Cited{' '}
+                                              {cp.citedCount}/{cp.probeCount} · Search{' '}
+                                              {cp.serpRank ? `#${cp.serpRank}` : '—'}
+                                            </span>
+                                          </div>
+                                        ))}
+                                      </div>
                                     </div>
                                   </div>
                                 </div>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                      {filteredKeywords.length === 0 && (
-                        <div className="px-5 py-8 text-center text-xs text-slate-400">
-                          No keywords match the current filter.
-                        </div>
-                      )}
-                    </div>
-                  </section>
+                              )}
+                            </div>
+                          );
+                        })}
 
-                  {/* Analyst Notes */}
-                  <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-                    <div className="mb-2 flex items-center justify-between">
-                      <label className="text-xs font-semibold text-slate-300">
-                        Analyst Notes (saved with this audit)
-                      </label>
-                      <span className="text-[11px] text-slate-500">
-                        {auditNotes.length}/2000
-                      </span>
-                    </div>
-                    <textarea
-                      rows={3}
-                      maxLength={2000}
-                      value={auditNotes}
-                      onChange={(e) => setAuditNotes(e.target.value)}
-                      placeholder="Capture priority experiments, citation targets, or next-sprint owners..."
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-white outline-none focus:border-indigo-500"
-                    />
-                  </section>
-                </>
-              ) : (
-                <div className="flex h-80 items-center justify-center rounded-2xl border border-dashed border-slate-800 text-sm text-slate-400">
-                  Configure your client brand and keywords, then click Run GEO Audit.
-                </div>
-              )}
+                        {filteredKeywords.length === 0 && (
+                          <div className="px-6 py-10 text-center text-[13px] text-[#86868B]">
+                            No keywords match this filter.
+                          </div>
+                        )}
+                      </div>
+                    </section>
+
+                    {/* Executive Notes */}
+                    <section className="apple-card p-6">
+                      <div className="mb-2 flex items-center justify-between">
+                        <label
+                          htmlFor="analyst-notes"
+                          className="text-[14px] font-semibold text-[#1D1D1F]"
+                        >
+                          Notes
+                        </label>
+                        <span className="tabular-nums text-[12px] text-[#86868B]">
+                          {auditNotes.length} / 2000
+                        </span>
+                      </div>
+                      <textarea
+                        id="analyst-notes"
+                        rows={3}
+                        maxLength={2000}
+                        value={auditNotes}
+                        onChange={(e) => setAuditNotes(e.target.value)}
+                        placeholder="Add priorities, content ideas, or follow-up actions for this audit…"
+                        className="apple-input p-3.5 text-[14px] leading-relaxed"
+                      />
+                    </section>
+                  </>
+                ) : (
+                  <div className="apple-card flex h-80 items-center justify-center text-[14px] text-[#86868B]">
+                    Configure your brand and keywords, then select Run Brand Audit.
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
+          </>
         )}
 
         {/* SAVED AUDITS TAB */}
         {activeTab === 'audits' && (
-          <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
-            <div className="mb-5 flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-semibold text-white">Saved Audit History</h2>
-                <p className="text-xs text-slate-400">
-                  Reopen historical GEO snapshots, export reports, or track changes over time.
-                </p>
-              </div>
+          <div>
+            <div className="mb-7">
+              <h1 className="text-[30px] font-semibold tracking-[-0.03em] text-[#1D1D1F]">
+                Saved Audits
+              </h1>
+              <p className="mt-1 text-[14px] text-[#6E6E73]">
+                Reopen past brand authority snapshots, review notes, or export reports.
+              </p>
             </div>
 
             {!user ? (
-              <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-8 text-center">
-                <p className="mb-4 text-sm text-slate-300">
-                  Sign in with Google to access and persist your audit history online.
+              <div className="apple-card p-12 text-center">
+                <p className="mb-5 text-[15px] text-[#6E6E73]">
+                  Sign in to view and save your audit history.
                 </p>
                 <button
                   type="button"
                   onClick={() => void handleSignInClick()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-slate-200"
+                  className="apple-btn-primary px-6 py-2.5 text-[14px]"
                 >
-                  <LogIn className="h-4 w-4" />
                   Sign in with Google
                 </button>
               </div>
             ) : savedAudits.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-800 p-8 text-center text-sm text-slate-400">
-                No saved audits yet. Run an audit in Audit Studio and click Save Audit.
+              <div className="apple-card p-12 text-center text-[15px] text-[#86868B]">
+                No saved audits yet. Run an audit in Overview and select Save Audit.
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 {savedAudits.map((audit) => {
                   const clientScore = audit.authorityScores.find((s) => s.isClient);
                   return (
                     <div
                       key={audit.id}
-                      className="flex flex-col justify-between rounded-xl border border-slate-800 bg-slate-950/70 p-4"
+                      className="apple-card-interactive flex flex-col justify-between p-6"
                     >
                       <div>
-                        <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start justify-between gap-3">
                           <div>
-                            <h3 className="text-sm font-semibold text-white">{audit.title}</h3>
-                            <p className="mt-0.5 text-[11px] text-slate-400">
-                              {new Date(audit.generatedAt).toLocaleString()} ·{' '}
-                              {audit.totalKeywords} keywords
+                            <h2 className="text-[17px] font-semibold text-[#1D1D1F]">
+                              {audit.title}
+                            </h2>
+                            <p className="mt-1 text-[12px] text-[#86868B]">
+                              {new Date(audit.generatedAt).toLocaleDateString(undefined, {
+                                dateStyle: 'medium',
+                              })}{' '}
+                              · {audit.totalKeywords} keywords
                             </p>
                           </div>
                           {clientScore && (
-                            <span className="rounded-lg bg-indigo-500/20 px-2.5 py-1 font-mono text-xs font-semibold text-indigo-300">
-                              {clientScore.authorityIndex.toFixed(1)}/100
+                            <span className="tabular-nums rounded-full bg-[#0071E3]/10 px-3 py-1 text-[13px] font-semibold text-[#0071E3]">
+                              {clientScore.authorityIndex.toFixed(1)}
                             </span>
                           )}
                         </div>
-                        <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
-                          <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-emerald-300">
-                            S: {audit.swotSummary.strength}
+
+                        <div className="mt-4 flex flex-wrap gap-2 text-[12px] font-medium">
+                          <span className="rounded-full bg-[#34C759]/12 px-2.5 py-0.5 text-[#1D7A34]">
+                            {audit.swotSummary.strength} Strengths
                           </span>
-                          <span className="rounded bg-amber-500/15 px-2 py-0.5 text-amber-300">
-                            W: {audit.swotSummary.weakness}
+                          <span className="rounded-full bg-[#FF9F0A]/15 px-2.5 py-0.5 text-[#9A4E00]">
+                            {audit.swotSummary.weakness} Weaknesses
                           </span>
-                          <span className="rounded bg-sky-500/15 px-2 py-0.5 text-sky-300">
-                            O: {audit.swotSummary.opportunity}
+                          <span className="rounded-full bg-[#0071E3]/10 px-2.5 py-0.5 text-[#005BB5]">
+                            {audit.swotSummary.opportunity} Opportunities
                           </span>
-                          <span className="rounded bg-rose-500/15 px-2 py-0.5 text-rose-300">
-                            T: {audit.swotSummary.threat}
+                          <span className="rounded-full bg-[#FF3B30]/10 px-2.5 py-0.5 text-[#C81E1E]">
+                            {audit.swotSummary.threat} Threats
                           </span>
                         </div>
+
                         {audit.notes && (
-                          <p className="mt-2.5 line-clamp-2 text-xs text-slate-400">
+                          <p className="mt-3 line-clamp-2 text-[13px] leading-relaxed text-[#6E6E73]">
                             {audit.notes}
                           </p>
                         )}
                       </div>
-                      <div className="mt-4 flex items-center justify-between border-t border-slate-800 pt-3">
+
+                      <div className="mt-5 flex items-center justify-between border-t border-black/[0.06] pt-4">
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() => handleOpenSavedAudit(audit)}
-                            className="rounded-lg bg-indigo-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-400"
+                            className="apple-btn-primary px-4 py-1.5 text-[13px]"
                           >
-                            Open Report
+                            Open
                           </button>
                           <button
                             type="button"
@@ -1558,17 +1617,17 @@ export default function App() {
                                 'text/markdown'
                               )
                             }
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 hover:text-white"
+                            className="apple-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12px]"
                           >
-                            <Download className="h-3.5 w-3.5" />
-                            MD
+                            <Download className="h-3.5 w-3.5 text-[#6E6E73]" />
+                            Export
                           </button>
                         </div>
                         <button
                           type="button"
                           onClick={() => void handleDeleteAudit(audit.id)}
                           aria-label="Delete saved audit"
-                          className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-800 hover:text-rose-400"
+                          className="rounded-full p-2 text-[#86868B] transition hover:bg-[#FF3B30]/10 hover:text-[#D70015]"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -1578,61 +1637,60 @@ export default function App() {
                 })}
               </div>
             )}
-          </section>
+          </div>
         )}
 
-        {/* SAVED WORKSPACES TAB */}
+        {/* WORKSPACES TAB */}
         {activeTab === 'workspaces' && (
-          <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
-            <div className="mb-5">
-              <h2 className="text-base font-semibold text-white">Saved Brand Workspaces</h2>
-              <p className="text-xs text-slate-400">
-                Reusable client + competitor sets, keyword lists, and SWOT thresholds.
+          <div>
+            <div className="mb-7">
+              <h1 className="text-[30px] font-semibold tracking-[-0.03em] text-[#1D1D1F]">
+                Workspaces
+              </h1>
+              <p className="mt-1 text-[14px] text-[#6E6E73]">
+                Saved brand profiles, competitor lists, and keyword sets ready to re-run anytime.
               </p>
             </div>
 
             {!user ? (
-              <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-8 text-center">
-                <p className="mb-4 text-sm text-slate-300">
-                  Sign in with Google to save and manage reusable brand workspaces.
+              <div className="apple-card p-12 text-center">
+                <p className="mb-5 text-[15px] text-[#6E6E73]">
+                  Sign in to save and reuse brand workspaces.
                 </p>
                 <button
                   type="button"
                   onClick={() => void handleSignInClick()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-slate-200"
+                  className="apple-btn-primary px-6 py-2.5 text-[14px]"
                 >
-                  <LogIn className="h-4 w-4" />
                   Sign in with Google
                 </button>
               </div>
             ) : savedWorkspaces.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-800 p-8 text-center text-sm text-slate-400">
-                No saved workspaces yet. Configure a client and keyword list in Audit Studio and
-                click Save Preset.
+              <div className="apple-card p-12 text-center text-[15px] text-[#86868B]">
+                No workspaces saved yet. Set up your brand in Overview and select Save Preset.
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 {savedWorkspaces.map((ws) => (
                   <div
                     key={ws.id}
-                    className="flex flex-col justify-between rounded-xl border border-slate-800 bg-slate-950/70 p-4"
+                    className="apple-card-interactive flex flex-col justify-between p-6"
                   >
                     <div>
-                      <h3 className="text-sm font-semibold text-white">{ws.name}</h3>
-                      <p className="mt-1 text-xs text-slate-300">
-                        <span className="font-medium text-indigo-300">{ws.clientBrand}</span> vs{' '}
-                        {ws.competitors.join(', ')}
+                      <h2 className="text-[17px] font-semibold text-[#1D1D1F]">{ws.name}</h2>
+                      <p className="mt-1.5 text-[14px] text-[#424245]">
+                        <strong className="font-semibold text-[#1D1D1F]">{ws.clientBrand}</strong>{' '}
+                        vs {ws.competitors.join(', ')}
                       </p>
-                      <p className="mt-1 text-[11px] text-slate-500">
-                        {ws.keywords.length} keywords · Engines: {ws.engines.join(', ')} ·
-                        Thresholds: {ws.weakThreshold}/{ws.strongThreshold}
+                      <p className="mt-1 text-[12px] text-[#86868B]">
+                        {ws.keywords.length} keywords · {ws.engines.length} AI engines
                       </p>
                     </div>
-                    <div className="mt-4 flex items-center justify-between border-t border-slate-800 pt-3">
+                    <div className="mt-5 flex items-center justify-between border-t border-black/[0.06] pt-4">
                       <button
                         type="button"
                         onClick={() => handleLoadWorkspace(ws)}
-                        className="rounded-lg bg-indigo-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-400"
+                        className="apple-btn-primary px-4 py-1.5 text-[13px]"
                       >
                         Load &amp; Run
                       </button>
@@ -1640,7 +1698,7 @@ export default function App() {
                         type="button"
                         onClick={() => void handleDeleteWorkspace(ws.id)}
                         aria-label="Delete workspace"
-                        className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-800 hover:text-rose-400"
+                        className="rounded-full p-2 text-[#86868B] transition hover:bg-[#FF3B30]/10 hover:text-[#D70015]"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -1649,7 +1707,7 @@ export default function App() {
                 ))}
               </div>
             )}
-          </section>
+          </div>
         )}
       </main>
     </div>
