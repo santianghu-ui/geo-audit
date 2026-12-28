@@ -1,0 +1,178 @@
+{
+  "entities": {
+    "AuditWorkspace": {
+      "title": "AuditWorkspace",
+      "description": "Saved GEO audit workspace configuration including client brand, competitors, engines, thresholds, and keyword seed list.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the workspace owner.",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Human-readable workspace title.",
+          "maxLength": 120
+        },
+        "clientBrand": {
+          "type": "string",
+          "description": "Primary client brand name.",
+          "maxLength": 100
+        },
+        "competitors": {
+          "type": "array",
+          "description": "List of competitor brand names (1 to 10).",
+          "items": { "type": "string", "maxLength": 100 }
+        },
+        "engines": {
+          "type": "array",
+          "description": "Target generative engines (chatgpt, perplexity, gemini, claude).",
+          "items": { "type": "string", "maxLength": 32 }
+        },
+        "strongThreshold": {
+          "type": "number",
+          "description": "GEO visibility threshold (0-100) for Strength/Threat classification."
+        },
+        "weakThreshold": {
+          "type": "number",
+          "description": "GEO visibility threshold (0-100) for Opportunity whitespace classification."
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Seed keyword records belonging to this workspace.",
+          "items": { "type": "object" }
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO-8601 UTC creation timestamp.",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO-8601 UTC last update timestamp.",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "clientBrand",
+        "competitors",
+        "engines",
+        "strongThreshold",
+        "weakThreshold",
+        "keywords",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditRun": {
+      "title": "AuditRun",
+      "description": "Persisted comparative GEO brand authority and SWOT audit report snapshot.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the audit owner.",
+          "maxLength": 128
+        },
+        "workspaceId": {
+          "type": "string",
+          "description": "Optional reference to the originating AuditWorkspace document ID.",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title for this saved audit run.",
+          "maxLength": 160
+        },
+        "clientBrand": {
+          "type": "string",
+          "description": "Target client brand name.",
+          "maxLength": 100
+        },
+        "competitors": {
+          "type": "array",
+          "description": "Benchmarked competitor names.",
+          "items": { "type": "string", "maxLength": 100 }
+        },
+        "enginesProbed": {
+          "type": "array",
+          "description": "Generative engines evaluated in this audit.",
+          "items": { "type": "string", "maxLength": 32 }
+        },
+        "totalKeywords": {
+          "type": "integer",
+          "description": "Number of evaluated keywords."
+        },
+        "seed": {
+          "type": "integer",
+          "description": "Deterministic simulation seed used for the audit run."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional analyst notes for this audit snapshot.",
+          "maxLength": 2000
+        },
+        "swotSummary": {
+          "type": "object",
+          "description": "Counts of strength, weakness, opportunity, and threat keywords."
+        },
+        "authorityScores": {
+          "type": "array",
+          "description": "Brand Authority leaderboard entries sorted descending."
+        },
+        "keywordPositions": {
+          "type": "array",
+          "description": "Per-keyword competitive positioning and SWOT decisions."
+        },
+        "keyInsights": {
+          "type": "array",
+          "description": "Synthesized executive insights."
+        },
+        "schemaVersion": {
+          "type": "string",
+          "description": "Report schema version.",
+          "maxLength": 24
+        },
+        "generatedAt": {
+          "type": "string",
+          "description": "ISO-8601 UTC generation timestamp.",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO-8601 UTC last updated timestamp.",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "clientBrand",
+        "competitors",
+        "enginesProbed",
+        "totalKeywords",
+        "seed",
+        "swotSummary",
+        "authorityScores",
+        "keywordPositions",
+        "keyInsights",
+        "schemaVersion",
+        "generatedAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": "AuditWorkspace",
+      "description": "Per-user saved GEO audit workspaces and keyword configurations."
+    },
+    "/audits/{auditId}": {
+      "schema": "AuditRun",
+      "description": "Per-user persisted GEO brand authority and SWOT audit reports."
+    }
+  }
+}

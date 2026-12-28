@@ -1,0 +1,215 @@
+rules_version = '2';
+
+// Assumed Data Model:
+//   Collection workspaces (ID: auto-generated) ->
+//     ownerId: string (required, immutable, <= 128),
+//     name: string (required, 1..120),
+//     clientBrand: string (required, 1..100),
+//     competitors: list (required, 1..10),
+//     engines: list (required, 1..4),
+//     strongThreshold: number (required, > 0 && <= 100),
+//     weakThreshold: number (required, >= 0 && < strongThreshold),
+//     keywords: list (required, 1..100),
+//     createdAt: string (required, immutable, 1..64),
+//     updatedAt: string (required, 1..64)
+//   Collection audits (ID: auto-generated) ->
+//     ownerId: string (required, immutable, <= 128),
+//     workspaceId: string (optional, immutable, <= 128; if non-empty must reference caller-owned workspace),
+//     title: string (required, 1..160),
+//     clientBrand: string (required, immutable, 1..100),
+//     competitors: list (required, immutable, 1..10),
+//     enginesProbed: list (required, immutable, 1..4),
+//     totalKeywords: int (required, immutable, 1..100),
+//     seed: int (required, immutable),
+//     notes: string (optional, <= 2000),
+//     swotSummary: map (required, immutable, keys: strength, weakness, opportunity, threat; non-negative ints),
+//     authorityScores: list (required, immutable, 1..11),
+//     keywordPositions: list (required, immutable, 1..100),
+//     keyInsights: list (required, immutable, <= 10),
+//     schemaVersion: string (required, immutable, 1..24),
+//     generatedAt: string (required, immutable, 1..64),
+//     updatedAt: string (required, 1..64)
+//
+// Access Matrix:
+//   workspaces/{workspaceId} ->
+//     get, list: owner (resource.data.ownerId == request.auth.uid)
+//     create: owner (request.resource.data.ownerId == request.auth.uid) + isValidWorkspace
+//     update: owner + isValidWorkspace + immutable(ownerId, createdAt)
+//     delete: owner
+//   audits/{auditId} ->
+//     get, list: owner (resource.data.ownerId == request.auth.uid)
+//     create: owner (request.resource.data.ownerId == request.auth.uid) + isValidAudit + validWorkspaceRef
+//     update: owner + isValidAudit + mutable only(notes, title, updatedAt) + immutable snapshot fields
+//     delete: owner
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isValidSwotSummary(summary) {
+      return summary is map
+        && summary.keys().hasAll(['strength', 'weakness', 'opportunity', 'threat'])
+        && summary.keys().hasOnly(['strength', 'weakness', 'opportunity', 'threat'])
+        && summary.strength is int && summary.strength >= 0 && summary.strength <= 100
+        && summary.weakness is int && summary.weakness >= 0 && summary.weakness <= 100
+        && summary.opportunity is int && summary.opportunity >= 0 && summary.opportunity <= 100
+        && summary.threat is int && summary.threat >= 0 && summary.threat <= 100;
+    }
+
+    function isValidWorkspace(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'name',
+          'clientBrand',
+          'competitors',
+          'engines',
+          'strongThreshold',
+          'weakThreshold',
+          'keywords',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'name',
+          'clientBrand',
+          'competitors',
+          'engines',
+          'strongThreshold',
+          'weakThreshold',
+          'keywords',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && isNonEmptyString(data.name, 120)
+        && isNonEmptyString(data.clientBrand, 100)
+        && data.competitors is list && data.competitors.size() >= 1 && data.competitors.size() <= 10
+        && data.engines is list && data.engines.size() >= 1 && data.engines.size() <= 4
+        && data.strongThreshold is number && data.strongThreshold > 0 && data.strongThreshold <= 100
+        && data.weakThreshold is number && data.weakThreshold >= 0 && data.weakThreshold < data.strongThreshold
+        && data.keywords is list && data.keywords.size() >= 1 && data.keywords.size() <= 100
+        && isNonEmptyString(data.createdAt, 64)
+        && isNonEmptyString(data.updatedAt, 64);
+    }
+
+    function isValidWorkspaceRef(data) {
+      return !('workspaceId' in data)
+        || data.workspaceId == ''
+        || (
+          isNonEmptyString(data.workspaceId, 128)
+          && exists(/databases/$(database)/documents/workspaces/$(data.workspaceId))
+          && get(/databases/$(database)/documents/workspaces/$(data.workspaceId)).data.ownerId == request.auth.uid
+        );
+    }
+
+    function isValidAudit(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'title',
+          'clientBrand',
+          'competitors',
+          'enginesProbed',
+          'totalKeywords',
+          'seed',
+          'swotSummary',
+          'authorityScores',
+          'keywordPositions',
+          'keyInsights',
+          'schemaVersion',
+          'generatedAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'workspaceId',
+          'title',
+          'clientBrand',
+          'competitors',
+          'enginesProbed',
+          'totalKeywords',
+          'seed',
+          'notes',
+          'swotSummary',
+          'authorityScores',
+          'keywordPositions',
+          'keyInsights',
+          'schemaVersion',
+          'generatedAt',
+          'updatedAt'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && (!('workspaceId' in data) || (data.workspaceId is string && data.workspaceId.size() <= 128))
+        && isNonEmptyString(data.title, 160)
+        && isNonEmptyString(data.clientBrand, 100)
+        && data.competitors is list && data.competitors.size() >= 1 && data.competitors.size() <= 10
+        && data.enginesProbed is list && data.enginesProbed.size() >= 1 && data.enginesProbed.size() <= 4
+        && data.totalKeywords is int && data.totalKeywords >= 1 && data.totalKeywords <= 100
+        && data.seed is int
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000))
+        && isValidSwotSummary(data.swotSummary)
+        && data.authorityScores is list && data.authorityScores.size() >= 1 && data.authorityScores.size() <= 11
+        && data.keywordPositions is list && data.keywordPositions.size() >= 1 && data.keywordPositions.size() <= 100
+        && data.keyInsights is list && data.keyInsights.size() <= 10
+        && isNonEmptyString(data.schemaVersion, 24)
+        && isNonEmptyString(data.generatedAt, 64)
+        && isNonEmptyString(data.updatedAt, 64);
+    }
+
+    match /workspaces/{workspaceId} {
+      allow get, list: if isDocOwner();
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidWorkspace(request.resource.data);
+      allow update: if isDocOwner()
+        && isValidWorkspace(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+      allow delete: if isDocOwner();
+    }
+
+    match /audits/{auditId} {
+      allow get, list: if isDocOwner();
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidAudit(request.resource.data)
+        && isValidWorkspaceRef(request.resource.data);
+      allow update: if isDocOwner()
+        && isValidAudit(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notes', 'title', 'updatedAt'])
+        && areImmutableFieldsUnchanged([
+          'ownerId',
+          'workspaceId',
+          'clientBrand',
+          'competitors',
+          'enginesProbed',
+          'totalKeywords',
+          'seed',
+          'swotSummary',
+          'authorityScores',
+          'keywordPositions',
+          'keyInsights',
+          'schemaVersion',
+          'generatedAt'
+        ]);
+      allow delete: if isDocOwner();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
