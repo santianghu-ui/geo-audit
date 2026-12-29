@@ -81,7 +81,7 @@ function classifyValidationBucket({
     return {
       validationCategory: 'proprietary',
       recommendedKeep: false,
-      validationReason: `Proprietary brand term linked to "${primaryBrand || brandStems[0] || 'your brand'}". Exclude for a pure non-branded category audit, or keep to monitor branded AI visibility.`,
+      validationReason: `Proprietary client term linked to "${primaryBrand || brandStems[0] || 'the client'}". Exclude for a pure non-branded category benchmark, or keep to report branded visibility.`,
     };
   }
 
@@ -92,8 +92,8 @@ function classifyValidationBucket({
       recommendedKeep: true,
       validationReason:
         sourceType === 'search_suggest'
-          ? 'Real search query suggested for your core services in your target market.'
-          : 'High-signal category topic discovered on competitor websites.',
+          ? 'Live Google Search query reflecting how prospective buyers search for the client’s core services.'
+          : 'High-signal category topic discovered on a competitor website.',
     };
   }
 
@@ -120,8 +120,8 @@ function classifyValidationBucket({
       validationCategory: 'core_service',
       recommendedKeep: true,
       validationReason: overlapsBusiness
-        ? 'Directly aligns with your stated products, services, or target audience.'
-        : 'Strong commercial/service intent extracted from core product pages.',
+        ? 'Directly aligns with the client’s stated products, services, or target audience.'
+        : 'Strong commercial/service intent extracted from the client’s core product pages.',
     };
   }
 
@@ -130,15 +130,15 @@ function classifyValidationBucket({
       validationCategory: 'off_topic',
       recommendedKeep: false,
       validationReason: onlyEditorialSources
-        ? 'Extracted from blog/editorial content rather than product or service pages. Verify if it reflects what you sell.'
-        : 'Does not clearly match the core services or products described in your business profile. Confirm if relevant or exclude.',
+        ? 'Extracted from blog/editorial content rather than service pages. Confirm against the client’s scope or exclude.'
+        : 'Does not clearly match the client’s core services or products from the discovery brief. Confirm if relevant or exclude.',
     };
   }
 
   return {
     validationCategory: 'core_service',
     recommendedKeep: true,
-    validationReason: 'Relevant topic extracted from your primary site and brand assets.',
+    validationReason: 'Relevant topic extracted from the client’s primary site and brand assets.',
   };
 }
 
@@ -283,7 +283,7 @@ export async function runHighLevelKeywordAudit({
         sourceType: 'search_suggest',
         validationCategory: 'core_service',
         recommendedKeep: true,
-        validationReason: 'Live Google Search suggestion reflecting how customers search for your offering.',
+        validationReason: 'Live Google Search suggestion reflecting how buyers search for the client’s offering.',
       });
     }
   }

@@ -39,8 +39,8 @@ function buildClientGuide(
   t: TranslationDict
 ): RemediationCard[] {
   const g = t.seoPanel.guide.items;
-  const brand = site.brand || 'Your Brand';
-  const cleanUrl = (site.url || 'https://yourdomain.com').replace(/\/+$/, '');
+  const brand = site.brand || 'Client Brand';
+  const cleanUrl = (site.url || 'https://clientdomain.com').replace(/\/+$/, '');
 
   if (!site.reachable) {
     return [
@@ -100,8 +100,8 @@ function buildClientGuide(
           name: brand,
           url: cleanUrl,
           sameAs: [
-            'https://www.instagram.com/yourhandle',
-            'https://www.linkedin.com/company/yourcompany',
+            'https://www.instagram.com/clienthandle',
+            'https://www.linkedin.com/company/clientcompany',
           ],
         },
         null,
@@ -161,7 +161,7 @@ function buildClientGuide(
       steps: g.onPage.steps,
       snippet: [
         `<link rel="canonical" href="${cleanUrl}/" />`,
-        `<meta name="description" content="${brand} — concise summary of your core offering and target audience." />`,
+        `<meta name="description" content="${brand} — concise summary of the client’s core offering and target audience." />`,
       ].join('\n'),
     });
   }

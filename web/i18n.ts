@@ -9,51 +9,52 @@ export const TRANSLATIONS = {
   en: {
     brandTitle: 'GEO Audit',
     nav: {
-      wizard: 'Guided Audit',
-      audits: 'Saved Audits',
-      workspaces: 'Workspaces',
+      wizard: 'New Client Audit',
+      audits: 'Client Audits',
+      workspaces: 'Client Workspaces',
       signIn: 'Sign in with Google',
       signOut: 'Sign out',
       signedIn: 'Signed In',
       languageLabel: 'Interface language',
     },
     banners: {
-      embeddedPrompt: 'Open in a full browser tab to sign in and keep your audits synced.',
+      embeddedPrompt:
+        'Open in a full browser tab to sign in and keep your client audits synced.',
       openInBrowser: 'Open in Browser to Sign In',
       dismiss: 'Dismiss',
     },
     stepper: {
       1: 'Client',
       2: 'Competitors',
-      3: 'Business',
+      3: 'Discovery',
       4: 'Validate',
       5: 'Report',
     },
     step1: {
       kicker: 'Step 1 of 5',
-      title: 'Tell us about the client',
+      title: 'Client profile & sources',
       subtitle:
-        'Start with the brand name, primary website, and any brand assets you want analyzed.',
+        'Enter the client’s brand name, primary website, and any assets they shared with you.',
       brandLabel: 'Client brand name',
       brandPlaceholder: 'e.g. Nidho',
-      urlLabel: 'Official website URL',
+      urlLabel: 'Client website URL',
       urlPlaceholder: 'https://nidhoplayground.com',
-      marketLabel: 'Target market',
-      languageLabel: 'Content language',
+      marketLabel: 'Client market',
+      languageLabel: 'Site language',
       depthLabel: 'Site scan depth',
       depthQuick: 'Quick (up to 5 pages)',
       depthStandard: 'Standard (up to 15 pages)',
       depthDeep: 'Deep (up to 25 pages)',
       extraLinksLabel:
         'Additional client links (optional — Instagram, LinkedIn, press, landing pages)',
-      extraLinksPlaceholder: 'https://instagram.com/brand, https://linkedin.com/company/brand',
-      assetsTitle: 'Brand assets & documents',
+      extraLinksPlaceholder: 'https://instagram.com/client, https://linkedin.com/company/client',
+      assetsTitle: 'Client assets & documents',
       assetsSubtitle:
-        'Optional pitch decks, product sheets, or messaging copy (.md, .txt, .html, .csv, .json)',
+        'Attach decks, product sheets, or messaging docs shared by the client (.md, .txt, .html, .csv, .json)',
       uploadFiles: 'Upload files',
       pasteCopy: 'Paste copy',
       hideCopy: 'Hide copy',
-      copyPlaceholder: 'Paste brochure text, brand positioning, or service descriptions…',
+      copyPlaceholder: 'Paste client brochure text, brand positioning, or discovery notes…',
       loadSample: 'Load sample client (Nidho Playground)',
       continueBtn: 'Continue to Competitors',
       fileLimitError: (name: string) => `"${name}" exceeds the 500 KB file limit.`,
@@ -62,16 +63,16 @@ export const TRANSLATIONS = {
     },
     step2: {
       kicker: 'Step 2 of 5',
-      title: 'Map your competitors',
+      title: 'Map the client’s competitors',
       subtitle:
-        'Add competitor names and let us extract and verify their websites and key pages from the web.',
+        'Add the client’s key competitors so you can extract and verify their websites and service pages automatically.',
       addLabel: 'Add competitors (comma-separated)',
       addPlaceholder: 'e.g. Compensar, Divercity, Mundo Aventura',
       addBtn: 'Add',
       listedCount: (n: number, unverified: boolean) =>
-        `${n} competitor${n === 1 ? '' : 's'} listed — ${
+        `${n} competitor${n === 1 ? '' : 's'} added — ${
           unverified
-            ? 'extract their official links automatically.'
+            ? 'extract their official websites from the web.'
             : 'websites verified.'
         }`,
       extractBtn: 'Extract Websites from Web',
@@ -79,26 +80,27 @@ export const TRANSLATIONS = {
       verifiedBadge: 'Verified site',
       pendingBadge: 'Pending lookup',
       entityPrefix: 'Entity',
-      urlPlaceholder: 'Official website URL (auto-filled or enter manually)',
-      emptyState: 'Add at least one competitor above to compare brand authority.',
+      urlPlaceholder: 'Competitor website URL (auto-filled or edit manually)',
+      emptyState: 'Add at least one competitor above to benchmark the client against.',
       backBtn: 'Back',
-      continueBtn: 'Continue to Business Context',
+      continueBtn: 'Continue to Discovery Brief',
     },
     step3: {
       kicker: 'Step 3 of 5',
-      title: 'Understand the business',
+      title: 'Client business brief',
       subtitle: (brand: string) =>
-        `A few quick questions about ${brand || 'your client'} so we can separate core commercial topics from off-topic or proprietary terms.`,
-      q1: '1. What core products or services do customers actually buy?',
+        `Capture key context from your discovery with ${brand || 'the client'} so the audit separates commercial topics from proprietary or off-topic terms.`,
+      q1: '1. What core products or services does the client sell?',
       q1Placeholder:
         'e.g. Fiestas infantiles, playground por horas, cafetería familiar, talleres para niños',
-      q2: '2. Who is the ideal customer?',
+      q2: '2. Who is the client’s ideal customer?',
       q2Placeholder: 'e.g. Families with children aged 1 to 8',
-      q3: '3. Primary city, region, or market',
+      q3: '3. Client’s primary city, region, or market',
       q3Placeholder: 'e.g. Bogotá, Colombia',
-      q4: (brand: string) => `4. What differentiates ${brand || 'the brand'} from competitors?`,
+      q4: (brand: string) =>
+        `4. What differentiates ${brand || 'the client'} from competitors?`,
       q4Placeholder: 'e.g. Safe child-first spaces, private birthday rooms, specialty coffee',
-      q5: '5. Priority goal for AI search',
+      q5: '5. Client’s priority goal for AI search',
       goals: [
         'Win non-branded AI discovery',
         'Outrank key competitors',
@@ -111,9 +113,9 @@ export const TRANSLATIONS = {
     },
     step4: {
       kicker: 'Step 4 of 5',
-      title: 'Validate extracted keywords',
+      title: 'Review & validate client keywords',
       subtitle:
-        'We flagged proprietary brand terms and off-topic editorial phrases separately. Confirm which terms should enter your final competitive audit.',
+        'Proprietary brand terms and off-topic editorial phrases are flagged separately. Confirm which keywords belong in your client deliverable.',
       pagesScanned: 'pages scanned',
       coreServiceStat: 'core service',
       proprietaryStat: 'proprietary flagged',
@@ -123,21 +125,21 @@ export const TRANSLATIONS = {
       tabs: {
         core_service: {
           label: 'Core Service & Product',
-          helper: 'Aligned with what your client sells and how customers search.',
+          helper: 'Aligned with what the client sells and how their customers search.',
         },
         proprietary: {
           label: 'Proprietary Terms',
           helper:
-            'Client-specific brand or product names — exclude for a non-branded category audit, or keep for branded monitoring.',
+            'Client-specific brand or product names — exclude for a pure category benchmark, or keep if you want to report on branded visibility.',
         },
         off_topic: {
           label: 'Off-Topic / Editorial',
           helper:
-            'Terms from blog articles or non-service copy — review and confirm if any belong in your audit.',
+            'Terms from blog articles or non-service copy — confirm against the client’s scope or exclude them before generating the report.',
         },
         all: {
           label: 'All',
-          helper: 'View every discovered keyword across all validation groups.',
+          helper: 'Review every discovered keyword across all validation groups.',
         },
       },
       badges: {
@@ -151,12 +153,12 @@ export const TRANSLATIONS = {
       includeAll: 'Include all',
       excludeAll: 'Exclude all',
       emptyBucket: 'No terms in this category.',
-      manualPlaceholder: 'Add a custom keyword to validate…',
+      manualPlaceholder: 'Add a custom keyword for this client…',
       addBtn: 'Add',
       importCsv: 'Import CSV',
       approvedLabel: 'keywords approved',
       backBtn: 'Back',
-      generateBtn: 'Generate Full Report',
+      generateBtn: 'Generate Client Report',
       intents: {
         commercial: 'Commercial',
         transactional: 'Transactional',
@@ -168,7 +170,7 @@ export const TRANSLATIONS = {
       competitors: {
         title: 'Extracting competitor links',
         subtitle:
-          'Locating official domains, verifying live websites, and mapping key service pages.',
+          'Locating official domains, verifying live websites, and mapping each rival’s key service pages.',
         milestones: [
           'Querying Open Knowledge Graph for official competitor websites',
           'Verifying live domain reachability and canonical URLs',
@@ -178,28 +180,28 @@ export const TRANSLATIONS = {
       highLevelAudit: {
         title: 'Running high-level keyword audit',
         subtitle: (brand: string) =>
-          `Scanning ${brand || 'client'} pages, competitor topics, and live search demand before validation.`,
+          `Scanning ${brand || 'the client’s'} pages, competitor topics, and live market demand for your review.`,
         milestones: [
           'Crawling client website, internal links, and sitemap',
-          'Analyzing uploaded brand assets and business profile',
+          'Analyzing client assets and business discovery brief',
           'Expanding core services via Google Search Suggest',
           'Flagging proprietary brand terms & off-topic editorial copy',
         ],
       },
       finalReport: {
-        title: 'Building your comparative authority report',
+        title: 'Building the client authority report',
         subtitle:
-          'Synthesizing AI visibility, Google Trends demand, and live open-source SEO readiness.',
+          'Synthesizing AI visibility, Google Trends demand, and live technical SEO readiness for your deliverable.',
         milestones: [
           'Querying Google Trends & live Search Suggest demand',
           'Checking Wikidata Knowledge Graph entity presence',
           'Auditing AI crawler permissions (robots.txt, llms.txt & JSON-LD)',
-          'Scoring Brand Authority and building SWOT action plan',
+          'Scoring Brand Authority and compiling SWOT recommendations',
         ],
       },
     },
     report: {
-      kicker: 'Step 5 of 5 · Comparative Authority Report',
+      kicker: 'Step 5 of 5 · Client Comparative Report',
       benchmarkedAgainst: 'Benchmarked against',
       validatedKeywords: 'validated keywords',
       authorityScore: 'Authority Score',
@@ -208,7 +210,7 @@ export const TRANSLATIONS = {
       copied: 'Copied',
       markdown: 'Markdown',
       json: 'JSON',
-      savePreset: 'Save Preset',
+      savePreset: 'Save Workspace',
       saveAudit: 'Save Audit',
       saveNotes: 'Save Notes',
       swot: {
@@ -217,7 +219,7 @@ export const TRANSLATIONS = {
         opportunity: 'Opportunities',
         threat: 'Threats',
       },
-      keyTakeaways: 'Key Takeaways',
+      keyTakeaways: 'Executive Takeaways',
       authorityRanking: 'Brand Authority Ranking',
       cols: {
         rank: 'Rank',
@@ -228,29 +230,30 @@ export const TRANSLATIONS = {
         sentiment: 'Sentiment',
         searchVis: 'Search Vis.',
       },
-      youBadge: 'You',
+      youBadge: 'Client',
       keywordPositioning: 'Keyword Positioning',
       keywordPositioningHint:
-        'Select any validated keyword to inspect rationale and recommended actions',
+        'Select any validated keyword to inspect diagnostic rationale and client recommendations',
       searchKeywords: 'Search keywords',
       showAll: 'Show all',
       aiScore: 'AI Score',
       unranked: 'Unranked',
       rival: 'Rival',
-      whyScored: 'Why it scored here',
-      recommendedStep: 'Recommended next step',
+      whyScored: 'Diagnostic rationale',
+      recommendedStep: 'Recommended client action',
       competitorComparison: 'Competitor Comparison',
       organicClicks: 'Organic clicks',
       impressions: 'Impressions',
       cited: 'Cited',
       searchRank: 'Search',
-      executiveNotes: 'Executive Notes',
-      notesPlaceholder: 'Capture strategic notes, priorities, or follow-ups for this client…',
+      executiveNotes: 'Consultant Notes',
+      notesPlaceholder:
+        'Record your strategic notes, client deliverables, or next-sprint recommendations…',
     },
     seoPanel: {
       trendsTitle: 'Google Trends & Search Demand',
       trendsSubtitle: (geo: string) =>
-        `Live market demand breadth and related searches for region ${geo}`,
+        `Live market demand breadth and related customer searches in ${geo}`,
       compareKeywords: 'Compare Keywords in Trends',
       compareBrands: 'Compare Brands in Trends',
       demandLabel: (tier: 'High' | 'Moderate' | 'Niche') =>
@@ -274,11 +277,11 @@ export const TRANSLATIONS = {
       noSitemap: 'No sitemap',
       llmsPresent: 'llms.txt present',
       noLlms: 'No llms.txt',
-      unreachable: 'Website URL not provided or unreachable for live technical inspection.',
+      unreachable: 'Client URL not provided or unreachable for live technical inspection.',
       guide: {
-        toggleShow: (n: number) => `How to fix ${n} missing item${n === 1 ? '' : 's'}`,
+        toggleShow: (n: number) => `Client remediation guide (${n} item${n === 1 ? '' : 's'})`,
         toggleHide: 'Hide remediation guide',
-        allGood: 'All core technical AI readiness checks passed for your site.',
+        allGood: 'All core technical AI readiness checks passed for this client.',
         copySnippet: 'Copy snippet',
         copiedSnippet: 'Copied',
         priorityHigh: 'High impact',
@@ -286,110 +289,112 @@ export const TRANSLATIONS = {
         priorityQuick: 'Quick win',
         items: {
           aiBots: {
-            title: 'Allow AI search crawlers in robots.txt',
-            why: 'Blocking AI user agents prevents generative engines from reading and citing your pages.',
+            title: 'Allow AI search crawlers in the client’s robots.txt',
+            why: 'Blocking AI user agents prevents generative engines from reading and citing the client’s pages.',
             steps: [
-              'Open your site’s root /robots.txt file (or SEO plugin settings in WordPress/Webflow/Shopify).',
+              'Have the client’s web or SEO team open the root /robots.txt file (or their CMS SEO settings).',
               'Add explicit Allow rules for GPTBot, OAI-SearchBot, PerplexityBot, ClaudeBot, and Google-Extended.',
-              'Re-test your live robots.txt URL to confirm no global Disallow: / rule overrides them.',
+              'Re-check the live robots.txt URL to ensure no global Disallow: / rule overrides them.',
             ],
           },
           schema: {
-            title: 'Add JSON-LD structured data to your homepage',
-            why: 'Structured schema tells AI engines exactly who you are, what you offer, and how to connect your brand across the web.',
+            title: 'Add JSON-LD structured data to the client’s homepage',
+            why: 'Structured schema tells AI engines who the client is, what they offer, and which official profiles belong to them.',
             steps: [
-              'Paste an Organization or LocalBusiness JSON-LD block into the <head> of your homepage.',
-              'Include your official name, url, logo, description, and sameAs links (LinkedIn, Instagram, Google Business Profile).',
-              'Validate the markup with Google’s Rich Results Test or Schema.org Validator.',
+              'Hand off the Organization or LocalBusiness JSON-LD block below for the client’s homepage <head>.',
+              'Populate their official name, url, logo, description, and sameAs social/directory URLs.',
+              'Verify the live markup with Google’s Rich Results Test or Schema.org Validator.',
             ],
           },
           llmsTxt: {
-            title: 'Publish an /llms.txt guide at your domain root',
-            why: 'llms.txt gives AI assistants a clean, curated index of your key product, pricing, and FAQ pages.',
+            title: 'Publish an /llms.txt guide at the client’s domain root',
+            why: 'llms.txt provides AI assistants with a clean, curated index of the client’s key service, pricing, and FAQ pages.',
             steps: [
-              'Create a plain Markdown file named llms.txt and upload it to your website root (e.g. https://yourdomain.com/llms.txt).',
-              'Summarize your core services in 2–3 sentences and list links to your most authoritative pages.',
-              'Keep it updated whenever you launch new services, pricing plans, or pillar guides.',
+              'Customize the starter Markdown file below and have the client publish it at their root domain (/llms.txt).',
+              'Summarize their core offering in 2–3 clear sentences and link only to authoritative revenue pages.',
+              'Include /llms.txt updates in your quarterly retainer whenever they launch new services or pricing.',
             ],
           },
           wikidata: {
-            title: 'Establish Open Knowledge Graph & entity authority',
-            why: 'AI models rely on Knowledge Graphs like Wikidata to disambiguate brands and verify authoritative facts.',
+            title: 'Build Open Knowledge Graph entity authority for the client',
+            why: 'AI models rely on Knowledge Graphs like Wikidata to disambiguate brands and validate authoritative facts.',
             steps: [
-              'Unify your brand name, description, and official URL across Google Business Profile, LinkedIn, Crunchbase, and press bios.',
-              'Reference all official profiles inside your homepage JSON-LD sameAs array.',
-              'Once you have verifiable third-party coverage, create or enrich your Wikidata item with an official website (P856) statement.',
+              'Align the client’s exact brand name, description, and URL across Google Business Profile, LinkedIn, Crunchbase, and press bios.',
+              'Link all verified profiles inside the client’s homepage JSON-LD sameAs array.',
+              'Once third-party press or directory coverage is in place, create or enrich their Wikidata item with an official website (P856) claim.',
             ],
           },
           sitemap: {
-            title: 'Publish and declare an XML sitemap',
-            why: 'An up-to-date sitemap helps both search engines and AI crawlers discover every core service page reliably.',
+            title: 'Publish and clean up the client’s XML sitemap',
+            why: 'A clean sitemap helps both traditional search and AI crawlers discover every core service page without indexing junk.',
             steps: [
-              'Enable automatic XML sitemaps in your CMS (WordPress /wp-sitemap.xml, Yoast/RankMath, Shopify, or Webflow).',
-              'Remove draft, placeholder, or thank-you pages from the sitemap.',
-              'Add a Sitemap: https://yourdomain.com/sitemap.xml line to your robots.txt file.',
+              'Confirm XML sitemaps are enabled in the client’s CMS (WordPress /wp-sitemap.xml, Yoast/RankMath, Shopify, or Webflow).',
+              'Exclude draft, under-construction, or payment confirmation pages from the sitemap.',
+              'Add a Sitemap: https://clientdomain.com/sitemap.xml directive inside their robots.txt file.',
             ],
           },
           onPage: {
-            title: 'Complete core on-page metadata (meta description, H1 & canonical)',
-            why: 'Clear titles, H1 headings, canonical URLs, and meta descriptions give AI answer engines concise summaries to quote.',
+            title: 'Fix core on-page metadata on the client’s homepage',
+            why: 'Clear H1 headings, canonical URLs, and meta descriptions give AI answer engines concise summaries to quote accurately.',
             steps: [
-              'Ensure the homepage has exactly one descriptive <h1> stating your core service and audience.',
-              'Write a clear 130–160 character <meta name="description"> summarizing your offering.',
-              'Include a self-referencing <link rel="canonical"> tag to prevent duplicate URL fragmentation.',
+              'Recommend a single descriptive <h1> on the homepage stating the client’s core service and audience.',
+              'Deliver a crisp 130–160 character <meta name="description"> summarizing their value proposition.',
+              'Ensure a self-referencing <link rel="canonical"> tag is present to prevent URL fragmentation.',
             ],
           },
           unreachable: {
-            title: 'Make your website reachable for automated checks',
-            why: 'If automated crawlers cannot load your site over HTTPS, AI search engines may fail to index your pages.',
+            title: 'Verify HTTPS & crawler access with the client’s team',
+            why: 'If automated crawlers cannot load the client’s site over HTTPS, AI engines will struggle to index or cite it.',
             steps: [
-              'Confirm your website URL is entered correctly in Step 1 and responds over HTTPS (status 200).',
-              'Check Cloudflare or firewall rules so legitimate search/AI bots are not blocked with challenge pages.',
+              'Confirm the client’s URL in Step 1 is accurate and responds with HTTP 200 over HTTPS.',
+              'Check Cloudflare or WAF rules with their IT team so legitimate search and AI bots are not blocked by challenge screens.',
             ],
           },
         },
       },
     },
     savedAudits: {
-      title: 'Saved Audits',
-      subtitle: 'Reopen past brand authority reports, review notes, or export findings.',
-      signInPrompt: 'Sign in to view and save your audit history.',
-      empty: 'No saved audits yet. Complete the guided audit and select Save Audit.',
+      title: 'Client Audits',
+      subtitle:
+        'Reopen past client reports, update your consultant notes, or export deliverables.',
+      signInPrompt: 'Sign in to access and store your client audit history.',
+      empty: 'No client audits saved yet. Finish a guided audit and select Save Audit.',
       keywords: 'keywords',
       open: 'Open',
       export: 'Export',
     },
     workspaces: {
-      title: 'Workspaces',
-      subtitle: 'Saved client profiles and validated keyword lists ready to re-audit anytime.',
-      signInPrompt: 'Sign in to save and reuse brand workspaces.',
-      empty: 'No workspaces saved yet. Complete a guided audit and select Save Preset.',
+      title: 'Client Workspaces',
+      subtitle:
+        'Saved client profiles and validated keyword lists ready for recurring monthly audits.',
+      signInPrompt: 'Sign in to save and reuse client workspaces.',
+      empty: 'No client workspaces saved yet. Finish an audit and select Save Workspace.',
       validatedKeywords: 'validated keywords',
       aiEngines: 'AI engines',
       loadAndValidate: 'Load & Validate',
     },
     messages: {
-      sampleLoaded: 'Loaded Nidho Playground sample profile.',
+      sampleLoaded: 'Loaded Nidho Playground as a sample client.',
       verifiedCompetitors: (v: number, total: number) =>
         `Verified ${v} of ${total} competitor websites.`,
-      notesSaved: 'Notes saved.',
-      auditSaved: 'Audit saved to your history.',
-      workspaceSaved: (name: string) => `Workspace "${name}" saved.`,
-      auditDeleted: 'Audit deleted.',
-      workspaceDeleted: 'Workspace deleted.',
+      notesSaved: 'Consultant notes saved.',
+      auditSaved: 'Client audit saved to your history.',
+      workspaceSaved: (name: string) => `Client workspace "${name}" saved.`,
+      auditDeleted: 'Client audit deleted.',
+      workspaceDeleted: 'Client workspace deleted.',
       openedAudit: (title: string) => `Opened "${title}".`,
       loadedWorkspace: (name: string) =>
-        `Loaded workspace "${name}". Review keywords or generate report.`,
+        `Loaded "${name}". Review the client’s keywords or generate an updated report.`,
       importedCsv: (n: number, file: string) => `Imported ${n} keywords from ${file}.`,
-      selectKeywordError: 'Select at least one validated keyword to generate the report.',
+      selectKeywordError: 'Select at least one validated keyword to generate the client report.',
     },
   },
   es: {
     brandTitle: 'GEO Audit',
     nav: {
-      wizard: 'Auditoría Guiada',
+      wizard: 'Nueva Auditoría',
       audits: 'Auditorías',
-      workspaces: 'Espacios',
+      workspaces: 'Clientes',
       signIn: 'Iniciar sesión con Google',
       signOut: 'Cerrar sesión',
       signedIn: 'Sesión iniciada',
@@ -397,60 +402,61 @@ export const TRANSLATIONS = {
     },
     banners: {
       embeddedPrompt:
-        'Abre en una pestaña completa del navegador para iniciar sesión y sincronizar tus auditorías.',
+        'Abre en una pestaña completa del navegador para iniciar sesión y sincronizar tus auditorías de clientes.',
       openInBrowser: 'Abrir en el navegador para iniciar sesión',
       dismiss: 'Cerrar',
     },
     stepper: {
       1: 'Cliente',
-      2: 'Competidores',
-      3: 'Negocio',
+      2: 'Competencia',
+      3: 'Brief',
       4: 'Validar',
       5: 'Reporte',
     },
     step1: {
       kicker: 'Paso 1 de 5',
-      title: 'Cuéntanos sobre el cliente',
+      title: 'Perfil y fuentes del cliente',
       subtitle:
-        'Comienza con el nombre de la marca, el sitio web principal y los documentos o activos que quieras analizar.',
-      brandLabel: 'Nombre de la marca',
+        'Ingresa el nombre de la marca del cliente, su sitio web principal y los documentos o activos que te compartieron.',
+      brandLabel: 'Nombre de la marca del cliente',
       brandPlaceholder: 'ej. Nidho',
-      urlLabel: 'Sitio web oficial',
+      urlLabel: 'Sitio web oficial del cliente',
       urlPlaceholder: 'https://nidhoplayground.com',
-      marketLabel: 'Mercado objetivo',
-      languageLabel: 'Idioma del contenido',
+      marketLabel: 'Mercado del cliente',
+      languageLabel: 'Idioma del sitio',
       depthLabel: 'Profundidad de escaneo',
       depthQuick: 'Rápido (hasta 5 páginas)',
       depthStandard: 'Estándar (hasta 15 páginas)',
       depthDeep: 'Profundo (hasta 25 páginas)',
       extraLinksLabel:
         'Enlaces adicionales del cliente (opcional — Instagram, LinkedIn, prensa, landing pages)',
-      extraLinksPlaceholder: 'https://instagram.com/marca, https://linkedin.com/company/marca',
-      assetsTitle: 'Activos y documentos de marca',
+      extraLinksPlaceholder: 'https://instagram.com/cliente, https://linkedin.com/company/cliente',
+      assetsTitle: 'Activos y documentos del cliente',
       assetsSubtitle:
-        'Presentaciones, fichas de servicio o textos comerciales (.md, .txt, .html, .csv, .json)',
+        'Adjunta presentaciones, fichas de servicio o textos que te compartió el cliente (.md, .txt, .html, .csv, .json)',
       uploadFiles: 'Subir archivos',
       pasteCopy: 'Pegar texto',
       hideCopy: 'Ocultar texto',
-      copyPlaceholder: 'Pega textos del brochure, propuesta de valor o descripción de servicios…',
+      copyPlaceholder:
+        'Pega textos del brochure del cliente, propuesta de valor o notas de levantamiento…',
       loadSample: 'Cargar cliente de ejemplo (Nidho Playground)',
-      continueBtn: 'Continuar a Competidores',
+      continueBtn: 'Continuar a Competencia',
       fileLimitError: (name: string) => `"${name}" supera el límite de 500 KB por archivo.`,
       langSpanish: 'Español',
       langEnglish: 'Inglés',
     },
     step2: {
       kicker: 'Paso 2 de 5',
-      title: 'Mapea a tus competidores',
+      title: 'Mapea la competencia del cliente',
       subtitle:
-        'Agrega los nombres de tus competidores y extraeremos y verificaremos sus sitios web y páginas clave automáticamente.',
+        'Agrega los principales competidores del cliente para extraer y verificar sus sitios web y páginas de servicio automáticamente.',
       addLabel: 'Agregar competidores (separados por comas)',
       addPlaceholder: 'ej. Compensar, Divercity, Mundo Aventura',
       addBtn: 'Agregar',
       listedCount: (n: number, unverified: boolean) =>
-        `${n} competidor${n === 1 ? '' : 'es'} listado${n === 1 ? '' : 's'} — ${
+        `${n} competidor${n === 1 ? '' : 'es'} agregado${n === 1 ? '' : 's'} — ${
           unverified
-            ? 'extrae sus enlaces oficiales automáticamente.'
+            ? 'extrae sus sitios oficiales automáticamente.'
             : 'sitios web verificados.'
         }`,
       extractBtn: 'Extraer sitios web',
@@ -458,27 +464,27 @@ export const TRANSLATIONS = {
       verifiedBadge: 'Sitio verificado',
       pendingBadge: 'Por verificar',
       entityPrefix: 'Entidad',
-      urlPlaceholder: 'URL oficial (se autocompleta o puedes escribirla manualmente)',
-      emptyState: 'Agrega al menos un competidor arriba para comparar autoridad de marca.',
+      urlPlaceholder: 'URL del competidor (se autocompleta o puedes editarla)',
+      emptyState: 'Agrega al menos un competidor arriba para comparar al cliente.',
       backBtn: 'Atrás',
-      continueBtn: 'Continuar al Negocio',
+      continueBtn: 'Continuar al Brief del Negocio',
     },
     step3: {
       kicker: 'Paso 3 de 5',
-      title: 'Conozcamos el negocio',
+      title: 'Brief del negocio del cliente',
       subtitle: (brand: string) =>
-        `Unas preguntas breves sobre ${brand || 'tu cliente'} para separar temas comerciales clave de términos propios o fuera de tema.`,
-      q1: '1. ¿Qué productos o servicios principales compran los clientes?',
+        `Registra el contexto clave de tu cliente (${brand || 'este negocio'}) para separar temas comerciales de términos propios o fuera de tema.`,
+      q1: '1. ¿Qué productos o servicios principales vende el cliente?',
       q1Placeholder:
         'ej. Fiestas infantiles, playground por horas, cafetería familiar, talleres para niños',
-      q2: '2. ¿Quién es el cliente ideal?',
+      q2: '2. ¿Quién es el cliente ideal del negocio?',
       q2Placeholder: 'ej. Familias con niños de 1 a 8 años',
-      q3: '3. Ciudad, región o mercado principal',
+      q3: '3. Ciudad, región o mercado principal del cliente',
       q3Placeholder: 'ej. Bogotá, Colombia',
-      q4: (brand: string) => `4. ¿Qué diferencia a ${brand || 'la marca'} de la competencia?`,
+      q4: (brand: string) => `4. ¿Qué diferencia a ${brand || 'el cliente'} de su competencia?`,
       q4Placeholder:
         'ej. Espacios seguros diseñados para crianza respetuosa, salones privados, café de especialidad',
-      q5: '5. Objetivo prioritario en búsqueda con IA',
+      q5: '5. Objetivo prioritario del cliente en búsqueda con IA',
       goals: [
         'Ganar descubrimiento no-marca en IA',
         'Superar a competidores clave',
@@ -491,9 +497,9 @@ export const TRANSLATIONS = {
     },
     step4: {
       kicker: 'Paso 4 de 5',
-      title: 'Valida las palabras clave extraídas',
+      title: 'Revisa y valida las palabras clave del cliente',
       subtitle:
-        'Separamos automáticamente los términos propios de la marca y las frases editoriales fuera de tema. Confirma cuáles entran al análisis final.',
+        'Separamos automáticamente los términos propios del cliente y las frases editoriales fuera de tema. Confirma cuáles entrarán a tu entregable final.',
       pagesScanned: 'páginas escaneadas',
       coreServiceStat: 'servicio principal',
       proprietaryStat: 'propios marcados',
@@ -503,21 +509,21 @@ export const TRANSLATIONS = {
       tabs: {
         core_service: {
           label: 'Servicio y Producto',
-          helper: 'Alineadas con lo que vende tu cliente y cómo buscan sus usuarios.',
+          helper: 'Alineadas con lo que vende el cliente y cómo buscan sus usuarios.',
         },
         proprietary: {
           label: 'Términos Propios',
           helper:
-            'Nombres propios de la marca o salones/productos — exclúyelos para una auditoría de categoría sin marca o inclúyelos para monitorear tu marca.',
+            'Nombres propios de la marca o productos del cliente — exclúyelos para una auditoría de categoría sin marca o inclúyelos si vas a reportar visibilidad de marca.',
         },
         off_topic: {
           label: 'Fuera de Tema / Editorial',
           helper:
-            'Frases de artículos de blog o contenido ajeno al servicio — revísalas y confirma si alguna aplica.',
+            'Frases de artículos de blog o contenido ajeno al servicio — confirma si entran en el alcance del cliente o exclúyelas antes de generar el reporte.',
         },
         all: {
           label: 'Todas',
-          helper: 'Ver todas las palabras clave descubiertas en todos los grupos.',
+          helper: 'Revisa todas las palabras clave descubiertas en todos los grupos.',
         },
       },
       badges: {
@@ -531,12 +537,12 @@ export const TRANSLATIONS = {
       includeAll: 'Incluir todas',
       excludeAll: 'Excluir todas',
       emptyBucket: 'No hay términos en esta categoría.',
-      manualPlaceholder: 'Agrega una palabra clave personalizada…',
+      manualPlaceholder: 'Agrega una palabra clave personalizada para este cliente…',
       addBtn: 'Agregar',
       importCsv: 'Importar CSV',
       approvedLabel: 'palabras clave aprobadas',
       backBtn: 'Atrás',
-      generateBtn: 'Generar Reporte Completo',
+      generateBtn: 'Generar Reporte del Cliente',
       intents: {
         commercial: 'Comercial',
         transactional: 'Transaccional',
@@ -548,7 +554,7 @@ export const TRANSLATIONS = {
       competitors: {
         title: 'Extrayendo enlaces de competidores',
         subtitle:
-          'Localizando dominios oficiales, verificando sitios activos y mapeando sus páginas de servicio.',
+          'Localizando dominios oficiales, verificando sitios activos y mapeando las páginas clave de cada competidor.',
         milestones: [
           'Consultando el Grafo de Conocimiento Abierto por sitios oficiales',
           'Verificando disponibilidad en vivo y URLs canónicas',
@@ -558,18 +564,18 @@ export const TRANSLATIONS = {
       highLevelAudit: {
         title: 'Ejecutando auditoría preliminar de palabras clave',
         subtitle: (brand: string) =>
-          `Escaneando páginas de ${brand || 'el cliente'}, temas de competidores y demanda real antes de tu validación.`,
+          `Escaneando páginas de ${brand || 'el cliente'}, temas de competidores y demanda real para tu revisión.`,
         milestones: [
           'Recorriendo el sitio web, enlaces internos y sitemap del cliente',
-          'Analizando documentos de marca y perfil del negocio',
+          'Analizando documentos del cliente y el brief del negocio',
           'Ampliando servicios clave con sugerencias en vivo de Google',
           'Detectando términos propios de la marca y frases fuera de tema',
         ],
       },
       finalReport: {
-        title: 'Construyendo tu reporte comparativo de autoridad',
+        title: 'Construyendo el reporte de autoridad del cliente',
         subtitle:
-          'Sintetizando visibilidad en IA, demanda de Google Trends y preparación técnica SEO en vivo.',
+          'Sintetizando visibilidad en IA, demanda de Google Trends y preparación técnica SEO en vivo para tu entregable.',
         milestones: [
           'Consultando Google Trends y demanda de búsqueda regional',
           'Verificando presencia de entidades en Wikidata',
@@ -579,7 +585,7 @@ export const TRANSLATIONS = {
       },
     },
     report: {
-      kicker: 'Paso 5 de 5 · Reporte Comparativo de Autoridad',
+      kicker: 'Paso 5 de 5 · Reporte Comparativo del Cliente',
       benchmarkedAgainst: 'Comparado frente a',
       validatedKeywords: 'palabras clave validadas',
       authorityScore: 'Índice de Autoridad',
@@ -588,7 +594,7 @@ export const TRANSLATIONS = {
       copied: 'Copiado',
       markdown: 'Markdown',
       json: 'JSON',
-      savePreset: 'Guardar Espacio',
+      savePreset: 'Guardar Cliente',
       saveAudit: 'Guardar Auditoría',
       saveNotes: 'Guardar Notas',
       swot: {
@@ -597,7 +603,7 @@ export const TRANSLATIONS = {
         opportunity: 'Oportunidades',
         threat: 'Amenazas',
       },
-      keyTakeaways: 'Conclusiones Clave',
+      keyTakeaways: 'Conclusiones Ejecutivas',
       authorityRanking: 'Ranking de Autoridad de Marca',
       cols: {
         rank: 'Pos.',
@@ -608,29 +614,30 @@ export const TRANSLATIONS = {
         sentiment: 'Sentimiento',
         searchVis: 'Vis. Orgánica',
       },
-      youBadge: 'Tú',
+      youBadge: 'Cliente',
       keywordPositioning: 'Posicionamiento de Palabras Clave',
       keywordPositioningHint:
-        'Haz clic en cualquier palabra clave para ver el diagnóstico y las acciones recomendadas',
+        'Haz clic en cualquier palabra clave para ver el diagnóstico y la recomendación para el cliente',
       searchKeywords: 'Buscar palabras clave',
       showAll: 'Ver todas',
       aiScore: 'Puntaje IA',
       unranked: 'Sin pos.',
       rival: 'Rival',
-      whyScored: 'Por qué obtuvo esta clasificación',
-      recommendedStep: 'Siguiente acción recomendada',
+      whyScored: 'Diagnóstico',
+      recommendedStep: 'Acción recomendada para el cliente',
       competitorComparison: 'Comparativa de Competidores',
       organicClicks: 'Clics orgánicos',
       impressions: 'Impresiones',
       cited: 'Citado',
       searchRank: 'Búsqueda',
-      executiveNotes: 'Notas Ejecutivas',
-      notesPlaceholder: 'Anota prioridades, ideas de contenido o próximos pasos para este cliente…',
+      executiveNotes: 'Notas de Consultoría',
+      notesPlaceholder:
+        'Registra tus notas de consultoría, entregables o recomendaciones del próximo sprint para el cliente…',
     },
     seoPanel: {
       trendsTitle: 'Google Trends y Demanda de Búsqueda',
       trendsSubtitle: (geo: string) =>
-        `Amplitud de demanda en vivo y búsquedas relacionadas para la región ${geo}`,
+        `Amplitud de demanda en vivo y búsquedas reales de usuarios en ${geo}`,
       compareKeywords: 'Comparar Palabras en Trends',
       compareBrands: 'Comparar Marcas en Trends',
       demandLabel: (tier: 'High' | 'Moderate' | 'Niche') =>
@@ -654,12 +661,12 @@ export const TRANSLATIONS = {
       noSitemap: 'Sin sitemap',
       llmsPresent: 'llms.txt presente',
       noLlms: 'Sin llms.txt',
-      unreachable: 'URL no proporcionada o inaccesible para inspección técnica en vivo.',
+      unreachable: 'URL del cliente no proporcionada o inaccesible para inspección técnica en vivo.',
       guide: {
         toggleShow: (n: number) =>
-          `Cómo corregir ${n} elemento${n === 1 ? '' : 's'} faltante${n === 1 ? '' : 's'}`,
-        toggleHide: 'Ocultar guía de corrección',
-        allGood: 'Tu sitio cumple con todas las verificaciones técnicas clave para IA.',
+          `Guía de remediación para el cliente (${n} punto${n === 1 ? '' : 's'})`,
+        toggleHide: 'Ocultar guía de remediación',
+        allGood: 'El sitio del cliente cumple con todas las verificaciones técnicas clave para IA.',
         copySnippet: 'Copiar plantilla',
         copiedSnippet: 'Copiado',
         priorityHigh: 'Alto impacto',
@@ -667,102 +674,107 @@ export const TRANSLATIONS = {
         priorityQuick: 'Mejora rápida',
         items: {
           aiBots: {
-            title: 'Permitir rastreadores de IA en robots.txt',
-            why: 'Bloquear bots de IA impide que los motores generativos lean y citen tus páginas.',
+            title: 'Permitir rastreadores de IA en el robots.txt del cliente',
+            why: 'Bloquear bots de IA impide que los motores generativos lean y citen las páginas del cliente.',
             steps: [
-              'Abre el archivo /robots.txt en la raíz de tu sitio (o en los ajustes de tu plugin SEO en WordPress/Webflow/Shopify).',
+              'Pide al equipo web o SEO del cliente abrir el archivo /robots.txt en la raíz (o los ajustes de su plugin SEO).',
               'Agrega reglas Allow explícitas para GPTBot, OAI-SearchBot, PerplexityBot, ClaudeBot y Google-Extended.',
-              'Verifica tu robots.txt en vivo para confirmar que ninguna regla Disallow: / global los bloquee.',
+              'Verifica el robots.txt en vivo para asegurar que ninguna regla Disallow: / global los bloquee.',
             ],
           },
           schema: {
-            title: 'Agregar datos estructurados JSON-LD en la página de inicio',
-            why: 'El marcado estructurado le indica con precisión a la IA quién eres, qué ofreces y cuáles son tus perfiles oficiales.',
+            title: 'Agregar datos estructurados JSON-LD en el inicio del cliente',
+            why: 'El marcado estructurado le indica a la IA quién es el cliente, qué ofrece y cuáles son sus perfiles oficiales.',
             steps: [
-              'Agrega un bloque JSON-LD de tipo Organization o LocalBusiness dentro del <head> de tu página principal.',
-              'Incluye tu nombre oficial, url, descripción y enlaces sameAs (LinkedIn, Instagram, Perfil de Empresa en Google).',
-              'Valida el código usando el Validador de Schema.org o la Prueba de Resultados Enriquecidos de Google.',
+              'Entrega el bloque JSON-LD de Organization o LocalBusiness abajo para que lo inserten en el <head> de la página de inicio.',
+              'Completa el nombre oficial, url, logo, descripción y los enlaces sameAs oficiales del cliente.',
+              'Valida la implementación con el Validador de Schema.org o la Prueba de Resultados Enriquecidos de Google.',
             ],
           },
           llmsTxt: {
-            title: 'Publicar un archivo /llms.txt en la raíz del dominio',
-            why: 'llms.txt ofrece a los asistentes de IA un índice limpio y curado de tus páginas clave de servicios, precios y preguntas frecuentes.',
+            title: 'Publicar un archivo /llms.txt en la raíz del dominio del cliente',
+            why: 'llms.txt ofrece a los asistentes de IA un índice limpio y curado de las páginas clave de servicios, precios y FAQ del cliente.',
             steps: [
-              'Crea un archivo Markdown simple llamado llms.txt y súbelo a la raíz de tu sitio (ej. https://tudominio.com/llms.txt).',
-              'Resume tus servicios principales en 2 o 3 frases y enlaza tus páginas más importantes.',
-              'Actualízalo cada vez que lances nuevos planes, servicios o guías principales.',
+              'Ajusta la plantilla Markdown de abajo y entrégala al equipo del cliente para publicarla en la raíz (/llms.txt).',
+              'Resume la oferta principal en 2 o 3 frases claras y enlaza únicamente sus páginas comerciales prioritarias.',
+              'Incluye la actualización de /llms.txt en tu seguimiento trimestral cada vez que lancen servicios o tarifas.',
             ],
           },
           wikidata: {
-            title: 'Construir autoridad de entidad en el Grafo de Conocimiento',
-            why: 'Los modelos de IA se apoyan en grafos como Wikidata para reconocer tu marca y verificar hechos oficiales.',
+            title: 'Construir autoridad de entidad en el Grafo de Conocimiento para el cliente',
+            why: 'Los modelos de IA se apoyan en grafos como Wikidata para reconocer la marca del cliente y validar datos oficiales.',
             steps: [
-              'Unifica exactamente el nombre, la descripción y la URL oficial en Google Business Profile, LinkedIn, redes y directorios.',
-              'Declara todos tus perfiles oficiales dentro del campo sameAs de tu JSON-LD principal.',
-              'Con referencias públicas verificables (prensa o directorios), crea o enlaza una entrada en Wikidata con la propiedad de sitio oficial (P856).',
+              'Unifica el nombre exacto, descripción y URL oficial del cliente en Google Business Profile, LinkedIn, redes y directorios.',
+              'Declara todos esos perfiles verificados dentro del campo sameAs de su JSON-LD principal.',
+              'Cuando cuenten con referencias públicas verificables (prensa o directorios), crea o enriquece su ficha en Wikidata con el sitio oficial (P856).',
             ],
           },
           sitemap: {
-            title: 'Publicar y declarar un sitemap XML',
-            why: 'Un sitemap actualizado permite que buscadores y rastreadores de IA descubran todas tus páginas de servicio sin omitir secciones.',
+            title: 'Publicar y depurar el sitemap XML del cliente',
+            why: 'Un sitemap limpio permite que buscadores y rastreadores de IA descubran cada página de servicio sin indexar basura.',
             steps: [
-              'Activa el sitemap XML automático en tu CMS (WordPress /wp-sitemap.xml, Yoast/RankMath, Shopify o Webflow).',
-              'Excluye páginas en construcción, borradores o páginas de confirmación de pago.',
-              'Añade la línea Sitemap: https://tudominio.com/sitemap.xml dentro de tu archivo robots.txt.',
+              'Confirma que el sitemap XML esté activo en el CMS del cliente (WordPress /wp-sitemap.xml, Yoast/RankMath, Shopify o Webflow).',
+              'Excluye páginas en construcción, borradores o pantallas de confirmación de pago.',
+              'Agrega la línea Sitemap: https://dominiodelcliente.com/sitemap.xml dentro de su robots.txt.',
             ],
           },
           onPage: {
-            title: 'Completar metadatos base (meta descripción, H1 y canonical)',
-            why: 'Un encabezado H1 claro, meta descripción y URL canónica ayudan a los motores de IA a resumir y citar tu sitio correctamente.',
+            title: 'Corregir metadatos base en el inicio del cliente (H1, meta y canonical)',
+            why: 'Un H1 claro, URL canónica y meta descripción le dan a los motores de IA resúmenes precisos para citar al cliente.',
             steps: [
-              'Asegúrate de tener un único <h1> claro en el inicio describiendo tu servicio principal y público.',
-              'Redacta una <meta name="description"> de 130 a 160 caracteres con tu propuesta de valor.',
-              'Incluye la etiqueta <link rel="canonical"> apuntando a la URL principal para evitar contenido duplicado.',
+              'Recomienda un único <h1> descriptivo en el inicio indicando el servicio principal y el público objetivo del cliente.',
+              'Entrega una <meta name="description"> de 130 a 160 caracteres con su propuesta de valor.',
+              'Verifica que exista una etiqueta <link rel="canonical"> apuntando a la URL principal para evitar duplicados.',
             ],
           },
           unreachable: {
-            title: 'Habilitar el acceso público HTTPS para rastreadores',
-            why: 'Si los rastreadores automáticos no pueden cargar tu sitio por HTTPS, los motores de IA tampoco podrán indexarlo.',
+            title: 'Verificar HTTPS y acceso para rastreadores con el equipo del cliente',
+            why: 'Si los rastreadores automáticos no pueden cargar el sitio por HTTPS, los motores de IA tampoco podrán indexarlo ni citarlo.',
             steps: [
-              'Verifica que la URL oficial ingresada en el Paso 1 sea correcta y responda con HTTPS (código 200).',
-              'Revisa Cloudflare o tu firewall para no bloquear bots legítimos con pantallas de desafío.',
+              'Confirma que la URL ingresada en el Paso 1 sea la oficial y responda con HTTP 200 por HTTPS.',
+              'Revisa con el equipo técnico del cliente si Cloudflare o su firewall están bloqueando bots legítimos con pantallas de verificación.',
             ],
           },
         },
       },
     },
     savedAudits: {
-      title: 'Auditorías Guardadas',
-      subtitle: 'Reabre reportes anteriores de autoridad de marca, revisa notas o exporta resultados.',
-      signInPrompt: 'Inicia sesión para ver y guardar tu historial de auditorías.',
-      empty: 'Aún no tienes auditorías guardadas. Completa el flujo guiado y selecciona Guardar Auditoría.',
+      title: 'Auditorías de Clientes',
+      subtitle:
+        'Reabre reportes anteriores de clientes, actualiza tus notas de consultoría o exporta entregables.',
+      signInPrompt: 'Inicia sesión para consultar y guardar tu historial de auditorías de clientes.',
+      empty:
+        'Aún no tienes auditorías guardadas. Completa una auditoría guiada y selecciona Guardar Auditoría.',
       keywords: 'palabras clave',
       open: 'Abrir',
       export: 'Exportar',
     },
     workspaces: {
-      title: 'Espacios de Trabajo',
-      subtitle: 'Perfiles de clientes y listas de palabras clave validadas listos para re-auditar.',
+      title: 'Espacios de Clientes',
+      subtitle:
+        'Perfiles de clientes y listas de palabras clave validadas listos para auditorías mensuales recurrentes.',
       signInPrompt: 'Inicia sesión para guardar y reutilizar espacios de clientes.',
-      empty: 'Aún no tienes espacios guardados. Completa una auditoría y selecciona Guardar Espacio.',
+      empty:
+        'Aún no tienes espacios de clientes guardados. Completa una auditoría y selecciona Guardar Cliente.',
       validatedKeywords: 'palabras clave validadas',
       aiEngines: 'motores de IA',
       loadAndValidate: 'Cargar y Validar',
     },
     messages: {
-      sampleLoaded: 'Se cargó el perfil de ejemplo de Nidho Playground.',
+      sampleLoaded: 'Se cargó Nidho Playground como cliente de ejemplo.',
       verifiedCompetitors: (v: number, total: number) =>
         `Se verificaron ${v} de ${total} sitios web de competidores.`,
-      notesSaved: 'Notas guardadas.',
-      auditSaved: 'Auditoría guardada en tu historial.',
-      workspaceSaved: (name: string) => `Espacio "${name}" guardado.`,
+      notesSaved: 'Notas de consultoría guardadas.',
+      auditSaved: 'Auditoría del cliente guardada en tu historial.',
+      workspaceSaved: (name: string) => `Espacio del cliente "${name}" guardado.`,
       auditDeleted: 'Auditoría eliminada.',
-      workspaceDeleted: 'Espacio eliminado.',
+      workspaceDeleted: 'Espacio del cliente eliminado.',
       openedAudit: (title: string) => `Abriendo "${title}".`,
       loadedWorkspace: (name: string) =>
-        `Espacio "${name}" cargado. Revisa las palabras clave o genera el reporte.`,
+        `Se cargó "${name}". Revisa las palabras clave del cliente o genera un reporte actualizado.`,
       importedCsv: (n: number, file: string) => `Se importaron ${n} palabras clave desde ${file}.`,
-      selectKeywordError: 'Selecciona al menos una palabra clave validada para generar el reporte.',
+      selectKeywordError:
+        'Selecciona al menos una palabra clave validada para generar el reporte del cliente.',
     },
   },
 } as const;
