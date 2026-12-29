@@ -1,46 +1,67 @@
 rules_version = '2';
 
 // Assumed Data Model:
-//   Collection workspaces (ID: auto-generated) ->
-//     ownerId: string (required, immutable, <= 128),
-//     name: string (required, 1..120),
-//     clientBrand: string (required, 1..100),
-//     competitors: list (required, 1..10),
-//     engines: list (required, 1..4),
-//     strongThreshold: number (required, > 0 && <= 100),
-//     weakThreshold: number (required, >= 0 && < strongThreshold),
-//     keywords: list (required, 1..100),
+//   Collection workspaces (ID: auto-generated) -> Consultant studio workspaces (unchanged)
+//   Collection audits (ID: auto-generated) -> Consultant studio audits (unchanged)
+//   Collection clientProfiles (ID: Firebase Auth UID) ->
+//     ownerId: string (required, immutable, == userId, <= 128),
+//     planTier: string (required, 'starter_free' | 'growth' | 'pro'),
+//     billingCycle: string (required, 'monthly' | 'annual'),
+//     creditsBalance: int (required, 0..10000),
+//     totalAuditsRun: int (required, 0..10000),
+//     brandName: string (optional, <= 100),
+//     websiteUrl: string (optional, <= 300),
+//     marketGeo: string (optional, <= 8),
+//     language: string (required, 'en' | 'es'),
+//     checklistState: map (required, <= 80 keys),
 //     createdAt: string (required, immutable, 1..64),
 //     updatedAt: string (required, 1..64)
-//   Collection audits (ID: auto-generated) ->
+//   Collection clientAudits (ID: auto-generated) ->
 //     ownerId: string (required, immutable, <= 128),
-//     workspaceId: string (optional, immutable, <= 128; if non-empty must reference caller-owned workspace),
 //     title: string (required, 1..160),
 //     clientBrand: string (required, immutable, 1..100),
+//     websiteUrl: string (optional, immutable, <= 300),
+//     marketGeo: string (optional, immutable, <= 8),
+//     language: string (required, immutable, 'en' | 'es'),
 //     competitors: list (required, immutable, 1..10),
 //     enginesProbed: list (required, immutable, 1..4),
 //     totalKeywords: int (required, immutable, 1..100),
 //     seed: int (required, immutable),
+//     creditsSpent: int (required, immutable, 0..10),
+//     planAtRun: string (required, immutable, 'starter_free' | 'growth' | 'pro'),
 //     notes: string (optional, <= 2000),
-//     swotSummary: map (required, immutable, keys: strength, weakness, opportunity, threat; non-negative ints),
+//     swotSummary: map (required, immutable),
+//     seoSummary: map (optional, immutable),
 //     authorityScores: list (required, immutable, 1..11),
 //     keywordPositions: list (required, immutable, 1..100),
 //     keyInsights: list (required, immutable, <= 10),
 //     schemaVersion: string (required, immutable, 1..24),
 //     generatedAt: string (required, immutable, 1..64),
 //     updatedAt: string (required, 1..64)
+//   Collection creditTransactions (ID: auto-generated, append-only) ->
+//     ownerId: string (required, immutable, <= 128),
+//     type: string (required, 'welcome_bonus' | 'plan_upgrade' | 'credit_pack' | 'audit_run' | 'reaudit_run'),
+//     delta: int (required, -50..5000),
+//     balanceAfter: int (required, 0..10000),
+//     label: string (required, 1..160),
+//     createdAt: string (required, immutable, 1..64)
+//   Collection consultingInquiries (ID: auto-generated, append-only) ->
+//     ownerId: string (required, immutable, <= 128),
+//     brandName: string (required, 1..100),
+//     websiteUrl: string (optional, <= 300),
+//     contactEmail: string (required, 3..160),
+//     focusAreas: list (required, 1..8),
+//     notes: string (optional, <= 1500),
+//     status: string (required, 'submitted'),
+//     createdAt: string (required, immutable, 1..64)
 //
 // Access Matrix:
-//   workspaces/{workspaceId} ->
-//     get, list: owner (resource.data.ownerId == request.auth.uid)
-//     create: owner (request.resource.data.ownerId == request.auth.uid) + isValidWorkspace
-//     update: owner + isValidWorkspace + immutable(ownerId, createdAt)
-//     delete: owner
-//   audits/{auditId} ->
-//     get, list: owner (resource.data.ownerId == request.auth.uid)
-//     create: owner (request.resource.data.ownerId == request.auth.uid) + isValidAudit + validWorkspaceRef
-//     update: owner + isValidAudit + mutable only(notes, title, updatedAt) + immutable snapshot fields
-//     delete: owner
+//   workspaces/{workspaceId} -> Owner CRUD (unchanged)
+//   audits/{auditId} -> Owner CRUD with immutable snapshot fields (unchanged)
+//   clientProfiles/{userId} -> Self-owner (userId == auth.uid) get/create/update; no list/delete
+//   clientAudits/{auditId} -> Owner get/list/create/delete; update restricted to notes, title, updatedAt
+//   creditTransactions/{txId} -> Owner get/list/create; update/delete denied (immutable ledger)
+//   consultingInquiries/{inquiryId} -> Owner get/list/create; update/delete denied
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -60,6 +81,14 @@ service cloud.firestore {
       return val is string && val.size() > 0 && val.size() <= maxLen;
     }
 
+    function isValidPlanTier(tier) {
+      return tier in ['starter_free', 'growth', 'pro'];
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['en', 'es'];
+    }
+
     function isValidSwotSummary(summary) {
       return summary is map
         && summary.keys().hasAll(['strength', 'weakness', 'opportunity', 'threat'])
@@ -68,6 +97,28 @@ service cloud.firestore {
         && summary.weakness is int && summary.weakness >= 0 && summary.weakness <= 100
         && summary.opportunity is int && summary.opportunity >= 0 && summary.opportunity <= 100
         && summary.threat is int && summary.threat >= 0 && summary.threat <= 100;
+    }
+
+    function isValidSeoSummary(summary) {
+      return summary is map
+        && summary.keys().hasOnly([
+          'technicalScore',
+          'aiBotsAllowed',
+          'aiBotsTotal',
+          'hasLlmsTxt',
+          'hasSchema',
+          'hasSitemap',
+          'wikidataFound',
+          'reachable'
+        ])
+        && (!('technicalScore' in summary) || (summary.technicalScore is int && summary.technicalScore >= 0 && summary.technicalScore <= 100))
+        && (!('aiBotsAllowed' in summary) || (summary.aiBotsAllowed is int && summary.aiBotsAllowed >= 0 && summary.aiBotsAllowed <= 20))
+        && (!('aiBotsTotal' in summary) || (summary.aiBotsTotal is int && summary.aiBotsTotal >= 0 && summary.aiBotsTotal <= 20))
+        && (!('hasLlmsTxt' in summary) || summary.hasLlmsTxt is bool)
+        && (!('hasSchema' in summary) || summary.hasSchema is bool)
+        && (!('hasSitemap' in summary) || summary.hasSitemap is bool)
+        && (!('wikidataFound' in summary) || summary.wikidataFound is bool)
+        && (!('reachable' in summary) || summary.reachable is bool);
     }
 
     function isValidWorkspace(data) {
@@ -170,6 +221,169 @@ service cloud.firestore {
         && isNonEmptyString(data.updatedAt, 64);
     }
 
+    function isValidClientProfile(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'planTier',
+          'billingCycle',
+          'creditsBalance',
+          'totalAuditsRun',
+          'language',
+          'checklistState',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'planTier',
+          'billingCycle',
+          'creditsBalance',
+          'totalAuditsRun',
+          'brandName',
+          'websiteUrl',
+          'marketGeo',
+          'language',
+          'checklistState',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && isValidPlanTier(data.planTier)
+        && data.billingCycle in ['monthly', 'annual']
+        && data.creditsBalance is int && data.creditsBalance >= 0 && data.creditsBalance <= 10000
+        && data.totalAuditsRun is int && data.totalAuditsRun >= 0 && data.totalAuditsRun <= 10000
+        && (!('brandName' in data) || (data.brandName is string && data.brandName.size() <= 100))
+        && (!('websiteUrl' in data) || (data.websiteUrl is string && data.websiteUrl.size() <= 300))
+        && (!('marketGeo' in data) || (data.marketGeo is string && data.marketGeo.size() <= 8))
+        && isValidLanguage(data.language)
+        && data.checklistState is map && data.checklistState.keys().size() <= 80
+        && isNonEmptyString(data.createdAt, 64)
+        && isNonEmptyString(data.updatedAt, 64);
+    }
+
+    function isValidClientAudit(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'title',
+          'clientBrand',
+          'language',
+          'competitors',
+          'enginesProbed',
+          'totalKeywords',
+          'seed',
+          'creditsSpent',
+          'planAtRun',
+          'swotSummary',
+          'authorityScores',
+          'keywordPositions',
+          'keyInsights',
+          'schemaVersion',
+          'generatedAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'title',
+          'clientBrand',
+          'websiteUrl',
+          'marketGeo',
+          'language',
+          'competitors',
+          'enginesProbed',
+          'totalKeywords',
+          'seed',
+          'creditsSpent',
+          'planAtRun',
+          'notes',
+          'swotSummary',
+          'seoSummary',
+          'authorityScores',
+          'keywordPositions',
+          'keyInsights',
+          'schemaVersion',
+          'generatedAt',
+          'updatedAt'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && isNonEmptyString(data.title, 160)
+        && isNonEmptyString(data.clientBrand, 100)
+        && (!('websiteUrl' in data) || (data.websiteUrl is string && data.websiteUrl.size() <= 300))
+        && (!('marketGeo' in data) || (data.marketGeo is string && data.marketGeo.size() <= 8))
+        && isValidLanguage(data.language)
+        && data.competitors is list && data.competitors.size() >= 1 && data.competitors.size() <= 10
+        && data.enginesProbed is list && data.enginesProbed.size() >= 1 && data.enginesProbed.size() <= 4
+        && data.totalKeywords is int && data.totalKeywords >= 1 && data.totalKeywords <= 100
+        && data.seed is int
+        && data.creditsSpent is int && data.creditsSpent >= 0 && data.creditsSpent <= 10
+        && isValidPlanTier(data.planAtRun)
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000))
+        && isValidSwotSummary(data.swotSummary)
+        && (!('seoSummary' in data) || isValidSeoSummary(data.seoSummary))
+        && data.authorityScores is list && data.authorityScores.size() >= 1 && data.authorityScores.size() <= 11
+        && data.keywordPositions is list && data.keywordPositions.size() >= 1 && data.keywordPositions.size() <= 100
+        && data.keyInsights is list && data.keyInsights.size() <= 10
+        && isNonEmptyString(data.schemaVersion, 24)
+        && isNonEmptyString(data.generatedAt, 64)
+        && isNonEmptyString(data.updatedAt, 64);
+    }
+
+    function isValidCreditTransaction(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'type',
+          'delta',
+          'balanceAfter',
+          'label',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'type',
+          'delta',
+          'balanceAfter',
+          'label',
+          'createdAt'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && data.type in ['welcome_bonus', 'plan_upgrade', 'credit_pack', 'audit_run', 'reaudit_run']
+        && data.delta is int && data.delta in [-2, -1, 3, 5, 10, 15, 40]
+        && data.balanceAfter is int && data.balanceAfter >= 0 && data.balanceAfter <= 10000
+        && isNonEmptyString(data.label, 160)
+        && isNonEmptyString(data.createdAt, 64);
+    }
+
+    function isValidConsultingInquiry(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'brandName',
+          'contactEmail',
+          'focusAreas',
+          'status',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'brandName',
+          'websiteUrl',
+          'contactEmail',
+          'focusAreas',
+          'notes',
+          'status',
+          'createdAt'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && isNonEmptyString(data.brandName, 100)
+        && (!('websiteUrl' in data) || (data.websiteUrl is string && data.websiteUrl.size() <= 300))
+        && data.contactEmail is string
+        && data.contactEmail.size() >= 3
+        && data.contactEmail.size() <= 160
+        && data.contactEmail.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.focusAreas is list && data.focusAreas.size() >= 1 && data.focusAreas.size() <= 8
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1500))
+        && data.status == 'submitted'
+        && isNonEmptyString(data.createdAt, 64);
+    }
+
     match /workspaces/{workspaceId} {
       allow get, list: if isDocOwner();
       allow create: if isAuthenticated()
@@ -206,6 +420,75 @@ service cloud.firestore {
           'generatedAt'
         ]);
       allow delete: if isDocOwner();
+    }
+
+    match /clientProfiles/{userId} {
+      allow get: if isAuthenticated() && userId == request.auth.uid;
+      allow list: if false;
+      allow create: if isAuthenticated()
+        && userId == request.auth.uid
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.planTier == 'starter_free'
+        && request.resource.data.billingCycle == 'monthly'
+        && request.resource.data.creditsBalance == 3
+        && request.resource.data.totalAuditsRun == 0
+        && isValidClientProfile(request.resource.data);
+      allow update: if isAuthenticated()
+        && userId == request.auth.uid
+        && resource.data.ownerId == request.auth.uid
+        && isValidClientProfile(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && request.resource.data.totalAuditsRun >= resource.data.totalAuditsRun
+        && request.resource.data.totalAuditsRun <= resource.data.totalAuditsRun + 1
+        && request.resource.data.creditsBalance <= resource.data.creditsBalance + 40;
+      allow delete: if false;
+    }
+
+    match /clientAudits/{auditId} {
+      allow get, list: if isDocOwner();
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidClientAudit(request.resource.data);
+      allow update: if isDocOwner()
+        && isValidClientAudit(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notes', 'title', 'updatedAt'])
+        && areImmutableFieldsUnchanged([
+          'ownerId',
+          'clientBrand',
+          'websiteUrl',
+          'marketGeo',
+          'language',
+          'competitors',
+          'enginesProbed',
+          'totalKeywords',
+          'seed',
+          'creditsSpent',
+          'planAtRun',
+          'swotSummary',
+          'seoSummary',
+          'authorityScores',
+          'keywordPositions',
+          'keyInsights',
+          'schemaVersion',
+          'generatedAt'
+        ]);
+      allow delete: if isDocOwner();
+    }
+
+    match /creditTransactions/{txId} {
+      allow get, list: if isDocOwner();
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidCreditTransaction(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    match /consultingInquiries/{inquiryId} {
+      allow get, list: if isDocOwner();
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidConsultingInquiry(request.resource.data);
+      allow update, delete: if false;
     }
 
     match /{document=**} {
