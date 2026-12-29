@@ -19,6 +19,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import type { TranslationDict } from './i18n';
 import type {
   AuditedKeyword,
   BusinessContext,
@@ -32,26 +33,11 @@ import type {
 
 export type WizardStep = 1 | 2 | 3 | 4 | 5;
 
-const STEP_LABELS: { step: WizardStep; title: string }[] = [
-  { step: 1, title: 'Client' },
-  { step: 2, title: 'Competitors' },
-  { step: 3, title: 'Business' },
-  { step: 4, title: 'Validate' },
-  { step: 5, title: 'Report' },
-];
-
 const ALL_ENGINES: { id: LLMEngine; label: string }[] = [
   { id: 'chatgpt', label: 'ChatGPT' },
   { id: 'perplexity', label: 'Perplexity' },
   { id: 'gemini', label: 'Gemini' },
   { id: 'claude', label: 'Claude' },
-];
-
-const GOALS = [
-  'Win non-branded AI discovery',
-  'Outrank key competitors',
-  'Expand into new service topics',
-  'Protect brand authority',
 ];
 
 const ACCEPTED_ASSET_TYPES = '.txt,.md,.markdown,.html,.htm,.csv,.json,.xml';
@@ -60,15 +46,25 @@ export function WizardStepper({
   currentStep,
   maxReachedStep,
   onSelectStep,
+  t,
 }: {
   currentStep: WizardStep;
   maxReachedStep: WizardStep;
   onSelectStep: (step: WizardStep) => void;
+  t: TranslationDict;
 }) {
+  const steps: { step: WizardStep; title: string }[] = [
+    { step: 1, title: t.stepper[1] },
+    { step: 2, title: t.stepper[2] },
+    { step: 3, title: t.stepper[3] },
+    { step: 4, title: t.stepper[4] },
+    { step: 5, title: t.stepper[5] },
+  ];
+
   return (
     <div className="mb-8 flex items-center justify-center">
       <ol className="flex flex-wrap items-center gap-1.5 rounded-full bg-white px-2.5 py-1.5 shadow-xs ring-1 ring-black/[0.06] sm:gap-2">
-        {STEP_LABELS.map((item, index) => {
+        {steps.map((item, index) => {
           const isCurrent = item.step === currentStep;
           const isCompleted = item.step < currentStep;
           const isClickable = item.step <= maxReachedStep && item.step !== currentStep;
@@ -99,7 +95,7 @@ export function WizardStepper({
                 </span>
                 <span>{item.title}</span>
               </button>
-              {index < STEP_LABELS.length - 1 && (
+              {index < steps.length - 1 && (
                 <span className="hidden h-px w-3 bg-black/10 sm:inline-block" />
               )}
             </li>
@@ -113,6 +109,7 @@ export function WizardStepper({
 /* ========================= STEP 1: CLIENT & LINKS ========================= */
 
 interface Step1ClientProps {
+  t: TranslationDict;
   clientBrand: string;
   setClientBrand: (v: string) => void;
   websiteUrl: string;
@@ -134,6 +131,7 @@ interface Step1ClientProps {
 }
 
 export function Step1Client({
+  t,
   clientBrand,
   setClientBrand,
   websiteUrl,
@@ -163,7 +161,7 @@ export function Step1Client({
     const loaded: UploadedAsset[] = [];
     for (const file of Array.from(files).slice(0, 10)) {
       if (file.size > 500_000) {
-        setFileError(`"${file.name}" exceeds the 500 KB file limit.`);
+        setFileError(t.step1.fileLimitError(file.name));
         continue;
       }
       const content = await file.text();
@@ -178,14 +176,12 @@ export function Step1Client({
     <div className="mx-auto max-w-2xl">
       <div className="mb-7 text-center">
         <p className="text-[12px] font-semibold tracking-wide text-[#0071E3] uppercase">
-          Step 1 of 5
+          {t.step1.kicker}
         </p>
         <h1 className="mt-1 text-[30px] font-semibold tracking-[-0.03em] text-[#1D1D1F] sm:text-[34px]">
-          Tell us about the client
+          {t.step1.title}
         </h1>
-        <p className="mt-2 text-[15px] text-[#6E6E73]">
-          Start with the brand name, primary website, and any brand assets you want analyzed.
-        </p>
+        <p className="mt-2 text-[15px] text-[#6E6E73]">{t.step1.subtitle}</p>
       </div>
 
       <div className="apple-card space-y-5 p-7 sm:p-8">
@@ -195,7 +191,7 @@ export function Step1Client({
               htmlFor="step1-brand"
               className="mb-1.5 block text-[13px] font-medium text-[#1D1D1F]"
             >
-              Client brand name
+              {t.step1.brandLabel}
             </label>
             <input
               id="step1-brand"
@@ -203,7 +199,7 @@ export function Step1Client({
               maxLength={100}
               value={clientBrand}
               onChange={(e) => setClientBrand(e.target.value)}
-              placeholder="e.g. Nidho"
+              placeholder={t.step1.brandPlaceholder}
               className="apple-input px-4 py-3 text-[15px]"
             />
           </div>
@@ -213,7 +209,7 @@ export function Step1Client({
               htmlFor="step1-url"
               className="mb-1.5 block text-[13px] font-medium text-[#1D1D1F]"
             >
-              Official website URL
+              {t.step1.urlLabel}
             </label>
             <div className="relative">
               <Globe className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#86868B]" />
@@ -222,7 +218,7 @@ export function Step1Client({
                 type="url"
                 value={websiteUrl}
                 onChange={(e) => setWebsiteUrl(e.target.value)}
-                placeholder="https://nidhoplayground.com"
+                placeholder={t.step1.urlPlaceholder}
                 className="apple-input py-3 pr-4 pl-10 text-[15px]"
               />
             </div>
@@ -232,7 +228,7 @@ export function Step1Client({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
             <label className="mb-1.5 block text-[12px] font-medium text-[#6E6E73]">
-              Target market
+              {t.step1.marketLabel}
             </label>
             <select
               value={geo}
@@ -241,8 +237,8 @@ export function Step1Client({
             >
               <option value="CO">Colombia (CO)</option>
               <option value="US">United States (US)</option>
-              <option value="MX">Mexico (MX)</option>
-              <option value="ES">Spain (ES)</option>
+              <option value="MX">México (MX)</option>
+              <option value="ES">España (ES)</option>
               <option value="AR">Argentina (AR)</option>
               <option value="CL">Chile (CL)</option>
               <option value="GB">United Kingdom (GB)</option>
@@ -250,42 +246,42 @@ export function Step1Client({
           </div>
           <div>
             <label className="mb-1.5 block text-[12px] font-medium text-[#6E6E73]">
-              Primary language
+              {t.step1.languageLabel}
             </label>
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value)}
               className="apple-input px-3.5 py-2.5 text-[14px]"
             >
-              <option value="es">Spanish</option>
-              <option value="en">English</option>
+              <option value="es">{t.step1.langSpanish}</option>
+              <option value="en">{t.step1.langEnglish}</option>
             </select>
           </div>
           <div>
             <label className="mb-1.5 block text-[12px] font-medium text-[#6E6E73]">
-              Site scan depth
+              {t.step1.depthLabel}
             </label>
             <select
               value={maxPages}
               onChange={(e) => setMaxPages(Number(e.target.value))}
               className="apple-input px-3.5 py-2.5 text-[14px]"
             >
-              <option value={5}>Quick (up to 5 pages)</option>
-              <option value={15}>Standard (up to 15 pages)</option>
-              <option value={25}>Deep (up to 25 pages)</option>
+              <option value={5}>{t.step1.depthQuick}</option>
+              <option value={15}>{t.step1.depthStandard}</option>
+              <option value={25}>{t.step1.depthDeep}</option>
             </select>
           </div>
         </div>
 
         <div>
           <label className="mb-1.5 block text-[12px] font-medium text-[#6E6E73]">
-            Additional client links (optional — Instagram, LinkedIn, press, landing pages)
+            {t.step1.extraLinksLabel}
           </label>
           <input
             type="text"
             value={extraLinksText}
             onChange={(e) => setExtraLinksText(e.target.value)}
-            placeholder="https://instagram.com/brand, https://linkedin.com/company/brand"
+            placeholder={t.step1.extraLinksPlaceholder}
             className="apple-input px-3.5 py-2.5 text-[13px]"
           />
         </div>
@@ -294,12 +290,8 @@ export function Step1Client({
         <div className="border-t border-black/[0.06] pt-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-[13px] font-medium text-[#1D1D1F]">
-                Brand assets &amp; documents
-              </p>
-              <p className="text-[12px] text-[#86868B]">
-                Optional pitch decks, product sheets, or messaging copy (.md, .txt, .html, .csv, .json)
-              </p>
+              <p className="text-[13px] font-medium text-[#1D1D1F]">{t.step1.assetsTitle}</p>
+              <p className="text-[12px] text-[#86868B]">{t.step1.assetsSubtitle}</p>
             </div>
             <div className="flex items-center gap-2">
               <input
@@ -319,21 +311,19 @@ export function Step1Client({
                 className="apple-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12px]"
               >
                 <Paperclip className="h-3.5 w-3.5 text-[#6E6E73]" />
-                Upload files
+                {t.step1.uploadFiles}
               </button>
               <button
                 type="button"
                 onClick={() => setShowCopyBox((prev) => !prev)}
                 className="rounded-full px-3 py-1.5 text-[12px] font-medium text-[#0071E3] hover:bg-[#0071E3]/8"
               >
-                {showCopyBox ? 'Hide copy' : 'Paste copy'}
+                {showCopyBox ? t.step1.hideCopy : t.step1.pasteCopy}
               </button>
             </div>
           </div>
 
-          {fileError && (
-            <p className="mt-2 text-[12px] text-[#C81E1E]">{fileError}</p>
-          )}
+          {fileError && <p className="mt-2 text-[12px] text-[#C81E1E]">{fileError}</p>}
 
           {assets.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2">
@@ -361,7 +351,7 @@ export function Step1Client({
               rows={3}
               value={pastedText}
               onChange={(e) => setPastedText(e.target.value)}
-              placeholder="Paste brochure text, brand positioning, or service descriptions…"
+              placeholder={t.step1.copyPlaceholder}
               className="apple-input mt-3 p-3.5 text-[13px] leading-relaxed"
             />
           )}
@@ -373,7 +363,7 @@ export function Step1Client({
             onClick={onLoadSample}
             className="text-[13px] font-medium text-[#6E6E73] transition hover:text-[#1D1D1F]"
           >
-            Load sample client (Nidho Playground)
+            {t.step1.loadSample}
           </button>
           <button
             type="button"
@@ -381,7 +371,7 @@ export function Step1Client({
             onClick={onNext}
             className="apple-btn-primary inline-flex items-center gap-2 px-6 py-3 text-[14px] disabled:opacity-40"
           >
-            Continue to Competitors
+            {t.step1.continueBtn}
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
@@ -393,6 +383,7 @@ export function Step1Client({
 /* =================== STEP 2: COMPETITORS & LINK DISCOVERY =================== */
 
 interface Step2CompetitorsProps {
+  t: TranslationDict;
   competitors: CompetitorProfile[];
   setCompetitors: React.Dispatch<React.SetStateAction<CompetitorProfile[]>>;
   onDiscoverCompetitors: (names: { name: string; url: string }[]) => Promise<void>;
@@ -401,6 +392,7 @@ interface Step2CompetitorsProps {
 }
 
 export function Step2Competitors({
+  t,
   competitors,
   setCompetitors,
   onDiscoverCompetitors,
@@ -447,14 +439,12 @@ export function Step2Competitors({
     <div className="mx-auto max-w-2xl">
       <div className="mb-7 text-center">
         <p className="text-[12px] font-semibold tracking-wide text-[#0071E3] uppercase">
-          Step 2 of 5
+          {t.step2.kicker}
         </p>
         <h1 className="mt-1 text-[30px] font-semibold tracking-[-0.03em] text-[#1D1D1F] sm:text-[34px]">
-          Map your competitors
+          {t.step2.title}
         </h1>
-        <p className="mt-2 text-[15px] text-[#6E6E73]">
-          Add competitor names and let us extract and verify their websites and key pages from the web.
-        </p>
+        <p className="mt-2 text-[15px] text-[#6E6E73]">{t.step2.subtitle}</p>
       </div>
 
       <div className="apple-card space-y-5 p-7 sm:p-8">
@@ -463,7 +453,7 @@ export function Step2Competitors({
             htmlFor="add-competitor-input"
             className="mb-1.5 block text-[13px] font-medium text-[#1D1D1F]"
           >
-            Add competitors (comma-separated)
+            {t.step2.addLabel}
           </label>
           <div className="flex gap-2">
             <input
@@ -477,7 +467,7 @@ export function Step2Competitors({
                   handleAddCompetitors();
                 }
               }}
-              placeholder="e.g. Compensar, Divercity, Mundo Aventura"
+              placeholder={t.step2.addPlaceholder}
               className="apple-input flex-1 px-4 py-2.5 text-[14px]"
             />
             <button
@@ -486,20 +476,15 @@ export function Step2Competitors({
               className="apple-btn-secondary inline-flex shrink-0 items-center gap-1.5 px-4 py-2.5 text-[13px]"
             >
               <Plus className="h-4 w-4" />
-              Add
+              {t.step2.addBtn}
             </button>
           </div>
         </div>
 
-        {/* Auto-discover button */}
         {competitors.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#F5F5F7] px-4 py-3">
             <div className="text-[13px] text-[#424245]">
-              <strong className="font-semibold text-[#1D1D1F]">{competitors.length}</strong>{' '}
-              competitor{competitors.length === 1 ? '' : 's'} listed
-              {anyUnverified
-                ? ' — extract their official links automatically.'
-                : ' — websites verified.'}
+              {t.step2.listedCount(competitors.length, anyUnverified)}
             </div>
             <button
               type="button"
@@ -509,12 +494,11 @@ export function Step2Competitors({
               className="apple-btn-primary inline-flex items-center gap-1.5 px-4 py-1.5 text-[12px]"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              {anyUnverified ? 'Extract Websites from Web' : 'Re-scan Websites'}
+              {anyUnverified ? t.step2.extractBtn : t.step2.rescanBtn}
             </button>
           </div>
         )}
 
-        {/* Competitor Cards */}
         <div className="space-y-3">
           {competitors.map((comp, idx) => (
             <div
@@ -528,11 +512,11 @@ export function Step2Competitors({
                     {comp.verified ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#34C759]/12 px-2.5 py-0.5 text-[11px] font-medium text-[#1D7A34]">
                         <CheckCircle2 className="h-3 w-3" />
-                        Verified site
+                        {t.step2.verifiedBadge}
                       </span>
                     ) : (
                       <span className="rounded-full bg-black/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-[#6E6E73]">
-                        Pending lookup
+                        {t.step2.pendingBadge}
                       </span>
                     )}
                     {comp.wikidataQid && comp.wikidataUrl && (
@@ -542,7 +526,7 @@ export function Step2Competitors({
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 rounded-full bg-[#0071E3]/10 px-2 py-0.5 text-[11px] font-medium text-[#0071E3] hover:underline"
                       >
-                        Entity {comp.wikidataQid}
+                        {t.step2.entityPrefix} {comp.wikidataQid}
                         <ExternalLink className="h-2.5 w-2.5" />
                       </a>
                     )}
@@ -570,7 +554,7 @@ export function Step2Competitors({
                     type="url"
                     value={comp.url}
                     onChange={(e) => handleUrlChange(idx, e.target.value)}
-                    placeholder="Official website URL (auto-filled or enter manually)"
+                    placeholder={t.step2.urlPlaceholder}
                     className="w-full rounded-xl bg-white py-2 pr-3 pl-9 text-[13px] text-[#1D1D1F] ring-1 ring-black/[0.07] outline-none focus:ring-2 focus:ring-[#0071E3]/40"
                   />
                 </div>
@@ -604,7 +588,7 @@ export function Step2Competitors({
 
           {competitors.length === 0 && (
             <div className="rounded-2xl border border-dashed border-black/15 p-8 text-center text-[13px] text-[#86868B]">
-              Add at least one competitor above to compare brand authority.
+              {t.step2.emptyState}
             </div>
           )}
         </div>
@@ -616,7 +600,7 @@ export function Step2Competitors({
             className="apple-btn-secondary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px]"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back
+            {t.step2.backBtn}
           </button>
           <button
             type="button"
@@ -624,7 +608,7 @@ export function Step2Competitors({
             onClick={onNext}
             className="apple-btn-primary inline-flex items-center gap-2 px-6 py-3 text-[14px] disabled:opacity-40"
           >
-            Continue to Business Context
+            {t.step2.continueBtn}
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
@@ -636,6 +620,7 @@ export function Step2Competitors({
 /* ==================== STEP 3: BUSINESS DISCOVERY QUESTIONS ==================== */
 
 interface Step3BusinessProps {
+  t: TranslationDict;
   clientBrand: string;
   businessContext: BusinessContext;
   setBusinessContext: React.Dispatch<React.SetStateAction<BusinessContext>>;
@@ -646,6 +631,7 @@ interface Step3BusinessProps {
 }
 
 export function Step3Business({
+  t,
   clientBrand,
   businessContext,
   setBusinessContext,
@@ -662,26 +648,24 @@ export function Step3Business({
     <div className="mx-auto max-w-2xl">
       <div className="mb-7 text-center">
         <p className="text-[12px] font-semibold tracking-wide text-[#0071E3] uppercase">
-          Step 3 of 5
+          {t.step3.kicker}
         </p>
         <h1 className="mt-1 text-[30px] font-semibold tracking-[-0.03em] text-[#1D1D1F] sm:text-[34px]">
-          Understand the business
+          {t.step3.title}
         </h1>
-        <p className="mt-2 text-[15px] text-[#6E6E73]">
-          A few quick questions about <strong className="font-medium text-[#1D1D1F]">{clientBrand || 'your client'}</strong> so we can separate core commercial topics from off-topic or proprietary terms.
-        </p>
+        <p className="mt-2 text-[15px] text-[#6E6E73]">{t.step3.subtitle(clientBrand)}</p>
       </div>
 
       <div className="apple-card space-y-5 p-7 sm:p-8">
         <div>
           <label className="mb-1.5 block text-[13px] font-medium text-[#1D1D1F]">
-            1. What core products or services do customers actually buy?
+            {t.step3.q1}
           </label>
           <textarea
             rows={2}
             value={businessContext.productsServices}
             onChange={(e) => updateField('productsServices', e.target.value)}
-            placeholder="e.g. Fiestas infantiles, playground por horas, cafetería familiar, talleres para niños"
+            placeholder={t.step3.q1Placeholder}
             className="apple-input p-3.5 text-[14px]"
           />
         </div>
@@ -689,26 +673,26 @@ export function Step3Business({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className="mb-1.5 block text-[13px] font-medium text-[#1D1D1F]">
-              2. Who is the ideal customer?
+              {t.step3.q2}
             </label>
             <input
               type="text"
               value={businessContext.targetAudience}
               onChange={(e) => updateField('targetAudience', e.target.value)}
-              placeholder="e.g. Familias con niños de 1 a 8 años"
+              placeholder={t.step3.q2Placeholder}
               className="apple-input px-3.5 py-2.5 text-[14px]"
             />
           </div>
 
           <div>
             <label className="mb-1.5 block text-[13px] font-medium text-[#1D1D1F]">
-              3. Primary city, region, or market
+              {t.step3.q3}
             </label>
             <input
               type="text"
               value={businessContext.geography}
               onChange={(e) => updateField('geography', e.target.value)}
-              placeholder="e.g. Bogotá, Colombia"
+              placeholder={t.step3.q3Placeholder}
               className="apple-input px-3.5 py-2.5 text-[14px]"
             />
           </div>
@@ -716,23 +700,21 @@ export function Step3Business({
 
         <div>
           <label className="mb-1.5 block text-[13px] font-medium text-[#1D1D1F]">
-            4. What differentiates {clientBrand || 'the brand'} from competitors?
+            {t.step3.q4(clientBrand)}
           </label>
           <input
             type="text"
             value={businessContext.differentiators}
             onChange={(e) => updateField('differentiators', e.target.value)}
-            placeholder="e.g. Espacios diseñados para crianza respetuosa, salones privados, café de especialidad"
+            placeholder={t.step3.q4Placeholder}
             className="apple-input px-3.5 py-2.5 text-[14px]"
           />
         </div>
 
         <div>
-          <span className="mb-2 block text-[13px] font-medium text-[#1D1D1F]">
-            5. Priority goal for AI search
-          </span>
+          <span className="mb-2 block text-[13px] font-medium text-[#1D1D1F]">{t.step3.q5}</span>
           <div className="flex flex-wrap gap-2">
-            {GOALS.map((goal) => {
+            {t.step3.goals.map((goal) => {
               const active = businessContext.primaryGoal === goal;
               return (
                 <button
@@ -754,7 +736,7 @@ export function Step3Business({
 
         <div className="border-t border-black/[0.06] pt-4">
           <span className="mb-2 block text-[12px] font-medium text-[#6E6E73]">
-            AI answer engines to benchmark
+            {t.step3.enginesLabel}
           </span>
           <div className="flex flex-wrap gap-2">
             {ALL_ENGINES.map((engine) => {
@@ -784,14 +766,14 @@ export function Step3Business({
             className="apple-btn-secondary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px]"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back
+            {t.step3.backBtn}
           </button>
           <button
             type="button"
             onClick={onRunHighLevelAudit}
             className="apple-btn-primary inline-flex items-center gap-2 px-6 py-3 text-[14px]"
           >
-            Run High-Level Keyword Audit
+            {t.step3.runAuditBtn}
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
@@ -803,6 +785,7 @@ export function Step3Business({
 /* ============= STEP 4: HIGH-LEVEL KEYWORD AUDIT & VALIDATION ============= */
 
 interface Step4ValidateProps {
+  t: TranslationDict;
   auditResult: HighLevelAuditResponse | null;
   candidates: AuditedKeyword[];
   setCandidates: React.Dispatch<React.SetStateAction<AuditedKeyword[]>>;
@@ -813,34 +796,8 @@ interface Step4ValidateProps {
   onGenerateFinalReport: () => void;
 }
 
-const VALIDATION_TABS: {
-  id: ValidationCategory | 'all';
-  label: string;
-  helper: string;
-}[] = [
-  {
-    id: 'core_service',
-    label: 'Core Service & Product',
-    helper: 'Aligned with what your client sells and how customers search.',
-  },
-  {
-    id: 'proprietary',
-    label: 'Proprietary Terms',
-    helper: 'Client-specific brand or room/product names — exclude for a non-branded category audit, or keep for branded monitoring.',
-  },
-  {
-    id: 'off_topic',
-    label: 'Off-Topic / Editorial',
-    helper: 'Terms from blog articles or non-service copy — review and confirm if any belong in your audit.',
-  },
-  {
-    id: 'all',
-    label: 'All',
-    helper: 'View every discovered keyword across all validation groups.',
-  },
-];
-
 export function Step4ValidateKeywords({
+  t,
   auditResult,
   candidates,
   setCandidates,
@@ -856,6 +813,13 @@ export function Step4ValidateKeywords({
   const [newKw, setNewKw] = useState('');
   const [newIntent, setNewIntent] = useState<SearchIntent>('commercial');
   const csvRef = useRef<HTMLInputElement | null>(null);
+
+  const tabOrder: (ValidationCategory | 'all')[] = [
+    'core_service',
+    'proprietary',
+    'off_topic',
+    'all',
+  ];
 
   const counts = {
     core_service: candidates.filter((c) => c.validationCategory === 'core_service').length,
@@ -906,11 +870,11 @@ export function Step4ValidateKeywords({
         relevanceScore: 95,
         occurrences: 1,
         sources: ['manual'],
-        sampleContext: 'Added manually during validation',
+        sampleContext: 'Added manually',
         sourceType: 'client_asset',
         validationCategory: 'core_service',
         recommendedKeep: true,
-        validationReason: 'Manually validated and added by you.',
+        validationReason: t.step4.tabs.core_service.helper,
       };
       setCandidates((prev) => [manual, ...prev]);
     }
@@ -918,23 +882,20 @@ export function Step4ValidateKeywords({
     setNewKw('');
   };
 
-  const activeTabInfo = VALIDATION_TABS.find((t) => t.id === bucketTab)!;
+  const activeTabInfo = t.step4.tabs[bucketTab];
 
   return (
     <div className="mx-auto max-w-4xl">
       <div className="mb-7 text-center">
         <p className="text-[12px] font-semibold tracking-wide text-[#0071E3] uppercase">
-          Step 4 of 5
+          {t.step4.kicker}
         </p>
         <h1 className="mt-1 text-[30px] font-semibold tracking-[-0.03em] text-[#1D1D1F] sm:text-[34px]">
-          Validate extracted keywords
+          {t.step4.title}
         </h1>
-        <p className="mt-2 text-[15px] text-[#6E6E73]">
-          We flagged proprietary brand terms and off-topic editorial phrases separately. Confirm which terms should enter your final competitive audit.
-        </p>
+        <p className="mt-2 text-[15px] text-[#6E6E73]">{t.step4.subtitle}</p>
       </div>
 
-      {/* Crawl Telemetry Strip */}
       {auditResult && (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-5 py-3.5 text-[13px] shadow-xs ring-1 ring-black/[0.06]">
           <div className="flex flex-wrap items-center gap-3 text-[#424245]">
@@ -942,20 +903,21 @@ export function Step4ValidateKeywords({
               <strong className="font-semibold text-[#1D1D1F]">
                 {auditResult.crawledPages.length}
               </strong>{' '}
-              pages scanned
+              {t.step4.pagesScanned}
             </span>
             <span className="text-[#D2D2D7]">•</span>
             <span>
-              <strong className="font-semibold text-[#1D1D1F]">{counts.core_service}</strong> core
-              service
+              <strong className="font-semibold text-[#1D1D1F]">{counts.core_service}</strong>{' '}
+              {t.step4.coreServiceStat}
             </span>
             <span className="text-[#D2D2D7]">•</span>
             <span className="text-[#005BB5]">
-              <strong className="font-semibold">{counts.proprietary}</strong> proprietary flagged
+              <strong className="font-semibold">{counts.proprietary}</strong>{' '}
+              {t.step4.proprietaryStat}
             </span>
             <span className="text-[#D2D2D7]">•</span>
             <span className="text-[#9A4E00]">
-              <strong className="font-semibold">{counts.off_topic}</strong> off-topic flagged
+              <strong className="font-semibold">{counts.off_topic}</strong> {t.step4.offTopicStat}
             </span>
           </div>
           {auditResult.crawledPages.length > 0 && (
@@ -964,8 +926,12 @@ export function Step4ValidateKeywords({
               onClick={() => setShowPages((prev) => !prev)}
               className="inline-flex items-center gap-1 text-[12px] font-medium text-[#0071E3] hover:underline"
             >
-              {showPages ? 'Hide pages' : 'View scanned pages'}
-              {showPages ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+              {showPages ? t.step4.hidePages : t.step4.viewPages}
+              {showPages ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
             </button>
           )}
         </div>
@@ -982,29 +948,28 @@ export function Step4ValidateKeywords({
       )}
 
       <div className="apple-card overflow-hidden">
-        {/* Validation Category Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] px-6 py-4">
           <div className="flex flex-wrap gap-1.5">
-            {VALIDATION_TABS.map((tab) => {
-              const active = bucketTab === tab.id;
+            {tabOrder.map((tabId) => {
+              const active = bucketTab === tabId;
               return (
                 <button
-                  key={tab.id}
+                  key={tabId}
                   type="button"
-                  onClick={() => setBucketTab(tab.id)}
+                  onClick={() => setBucketTab(tabId)}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition ${
                     active
                       ? 'bg-[#1D1D1F] text-white'
                       : 'bg-[#F5F5F7] text-[#6E6E73] hover:bg-[#E8E8ED] hover:text-[#1D1D1F]'
                   }`}
                 >
-                  {tab.label}
+                  {t.step4.tabs[tabId].label}
                   <span
                     className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10px] ${
                       active ? 'bg-white/20 text-white' : 'bg-black/[0.06] text-[#6E6E73]'
                     }`}
                   >
-                    {counts[tab.id]}
+                    {counts[tabId]}
                   </span>
                 </button>
               );
@@ -1017,13 +982,12 @@ export function Step4ValidateKeywords({
               type="text"
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
-              placeholder="Filter terms"
+              placeholder={t.step4.filterPlaceholder}
               className="rounded-full bg-[#F5F5F7] py-1.5 pr-3 pl-8 text-[12px] text-[#1D1D1F] outline-none focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30"
             />
           </div>
         </div>
 
-        {/* Category Context & Quick Bulk Action */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.05] bg-[#FAFAFC] px-6 py-3 text-[12px] text-[#6E6E73]">
           <span>{activeTabInfo.helper}</span>
           {bucketTab !== 'all' && (
@@ -1033,29 +997,40 @@ export function Step4ValidateKeywords({
                 onClick={() => bulkSetCategory(bucketTab, true)}
                 className="text-[#0071E3] hover:underline"
               >
-                Include all
+                {t.step4.includeAll}
               </button>
               <button
                 type="button"
                 onClick={() => bulkSetCategory(bucketTab, false)}
                 className="text-[#86868B] hover:text-[#1D1D1F]"
               >
-                Exclude all
+                {t.step4.excludeAll}
               </button>
             </div>
           )}
         </div>
 
-        {/* Keyword Validation List */}
         <div className="soft-scroll max-h-[380px] divide-y divide-black/[0.05] overflow-y-auto">
           {visibleCandidates.map((item) => {
             const checked = selectedKeywords.has(item.keyword);
             const badge =
               item.validationCategory === 'proprietary'
-                ? { label: 'Proprietary', cls: 'bg-[#0071E3]/10 text-[#005BB5]', icon: Tag }
+                ? {
+                    label: t.step4.badges.proprietary,
+                    cls: 'bg-[#0071E3]/10 text-[#005BB5]',
+                    icon: Tag,
+                  }
                 : item.validationCategory === 'off_topic'
-                  ? { label: 'Off-topic', cls: 'bg-[#FF9F0A]/15 text-[#9A4E00]', icon: AlertCircle }
-                  : { label: 'Core service', cls: 'bg-[#34C759]/12 text-[#1D7A34]', icon: CheckCircle2 };
+                  ? {
+                      label: t.step4.badges.off_topic,
+                      cls: 'bg-[#FF9F0A]/15 text-[#9A4E00]',
+                      icon: AlertCircle,
+                    }
+                  : {
+                      label: t.step4.badges.core_service,
+                      cls: 'bg-[#34C759]/12 text-[#1D7A34]',
+                      icon: CheckCircle2,
+                    };
             const BadgeIcon = badge.icon;
             return (
               <button
@@ -1063,7 +1038,9 @@ export function Step4ValidateKeywords({
                 type="button"
                 onClick={() => toggleKeyword(item.keyword)}
                 className={`flex w-full items-start gap-3.5 px-6 py-3.5 text-left transition ${
-                  checked ? 'bg-white hover:bg-[#FAFAFC]' : 'bg-[#FAFAFC]/60 opacity-75 hover:opacity-100'
+                  checked
+                    ? 'bg-white hover:bg-[#FAFAFC]'
+                    : 'bg-[#FAFAFC]/60 opacity-75 hover:opacity-100'
                 }`}
               >
                 <span
@@ -1086,12 +1063,12 @@ export function Step4ValidateKeywords({
                     </span>
                     {item.sourceType === 'search_suggest' && (
                       <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10px] font-medium text-[#6E6E73]">
-                        Search Suggest
+                        {t.step4.badges.searchSuggest}
                       </span>
                     )}
                     {item.sourceType === 'competitor_gap' && (
                       <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10px] font-medium text-[#6E6E73]">
-                        Competitor Gap
+                        {t.step4.badges.competitorGap}
                       </span>
                     )}
                   </div>
@@ -1101,19 +1078,18 @@ export function Step4ValidateKeywords({
                   <p className="tabular-nums text-[12px] font-semibold text-[#1D1D1F]">
                     {item.relevanceScore}
                   </p>
-                  <p className="text-[10px] capitalize text-[#86868B]">{item.intent}</p>
+                  <p className="text-[10px] text-[#86868B]">{t.step4.intents[item.intent]}</p>
                 </div>
               </button>
             );
           })}
           {visibleCandidates.length === 0 && (
             <div className="px-6 py-10 text-center text-[13px] text-[#86868B]">
-              No terms in this category.
+              {t.step4.emptyBucket}
             </div>
           )}
         </div>
 
-        {/* Manual Add & CSV Upload Bar */}
         <div className="flex flex-wrap items-center gap-2 border-t border-black/[0.06] bg-[#FAFAFC] px-6 py-3.5">
           <input
             type="text"
@@ -1122,7 +1098,7 @@ export function Step4ValidateKeywords({
             onKeyDown={(e) => {
               if (e.key === 'Enter') handleAddManual();
             }}
-            placeholder="Add a custom keyword to validate…"
+            placeholder={t.step4.manualPlaceholder}
             className="min-w-[200px] flex-1 rounded-full bg-white px-4 py-2 text-[13px] text-[#1D1D1F] ring-1 ring-black/[0.07] outline-none focus:ring-2 focus:ring-[#0071E3]/40"
           />
           <select
@@ -1130,10 +1106,10 @@ export function Step4ValidateKeywords({
             onChange={(e) => setNewIntent(e.target.value as SearchIntent)}
             className="rounded-full bg-white px-3 py-2 text-[12px] text-[#1D1D1F] ring-1 ring-black/[0.07] outline-none"
           >
-            <option value="commercial">Commercial</option>
-            <option value="transactional">Transactional</option>
-            <option value="informational">Informational</option>
-            <option value="navigational">Navigational</option>
+            <option value="commercial">{t.step4.intents.commercial}</option>
+            <option value="transactional">{t.step4.intents.transactional}</option>
+            <option value="informational">{t.step4.intents.informational}</option>
+            <option value="navigational">{t.step4.intents.navigational}</option>
           </select>
           <button
             type="button"
@@ -1141,7 +1117,7 @@ export function Step4ValidateKeywords({
             className="apple-btn-secondary inline-flex items-center gap-1 px-3.5 py-2 text-[12px]"
           >
             <Plus className="h-3.5 w-3.5" />
-            Add
+            {t.step4.addBtn}
           </button>
           <input
             ref={csvRef}
@@ -1160,11 +1136,10 @@ export function Step4ValidateKeywords({
             className="apple-btn-secondary inline-flex items-center gap-1 px-3.5 py-2 text-[12px]"
           >
             <Upload className="h-3.5 w-3.5 text-[#6E6E73]" />
-            Import CSV
+            {t.step4.importCsv}
           </button>
         </div>
 
-        {/* Footer CTA */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.06] px-6 py-4">
           <button
             type="button"
@@ -1172,12 +1147,12 @@ export function Step4ValidateKeywords({
             className="apple-btn-secondary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px]"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back
+            {t.step4.backBtn}
           </button>
           <div className="flex items-center gap-4">
             <span className="tabular-nums text-[13px] text-[#6E6E73]">
               <strong className="font-semibold text-[#1D1D1F]">{selectedKeywords.size}</strong>{' '}
-              keywords approved
+              {t.step4.approvedLabel}
             </span>
             <button
               type="button"
@@ -1185,7 +1160,7 @@ export function Step4ValidateKeywords({
               onClick={onGenerateFinalReport}
               className="apple-btn-primary inline-flex items-center gap-2 px-6 py-3 text-[14px] disabled:opacity-40"
             >
-              Generate Full Report
+              {t.step4.generateBtn}
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>

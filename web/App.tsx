@@ -21,6 +21,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Globe,
   RotateCcw,
   Search,
   Trash2,
@@ -36,6 +37,7 @@ import {
   signOutUser,
 } from './firebase';
 import { formatReportAsJson, formatReportAsMarkdown, triggerFileDownload } from './exporters';
+import { TRANSLATIONS, UI_LANGUAGES, type UiLanguage } from './i18n';
 import { SeoIntelligencePanel } from './SeoIntelligencePanel';
 import { TransitionScreen, type TransitionStageConfig } from './TransitionScreen';
 import {
@@ -65,32 +67,27 @@ import type {
 const SWOT_STYLE: Record<
   SwotCategory,
   {
-    label: string;
     dot: string;
     pill: string;
     activeRing: string;
   }
 > = {
   strength: {
-    label: 'Strengths',
     dot: 'bg-[#34C759]',
     pill: 'bg-[#34C759]/[0.12] text-[#1D7A34]',
     activeRing: 'ring-2 ring-[#34C759]/60 bg-white',
   },
   weakness: {
-    label: 'Weaknesses',
     dot: 'bg-[#FF9F0A]',
     pill: 'bg-[#FF9F0A]/[0.15] text-[#9A4E00]',
     activeRing: 'ring-2 ring-[#FF9F0A]/60 bg-white',
   },
   opportunity: {
-    label: 'Opportunities',
     dot: 'bg-[#0071E3]',
     pill: 'bg-[#0071E3]/[0.11] text-[#005BB5]',
     activeRing: 'ring-2 ring-[#0071E3]/60 bg-white',
   },
   threat: {
-    label: 'Threats',
     dot: 'bg-[#FF3B30]',
     pill: 'bg-[#FF3B30]/[0.11] text-[#C81E1E]',
     activeRing: 'ring-2 ring-[#FF3B30]/60 bg-white',
@@ -144,6 +141,9 @@ function parseCsvKeywords(csvText: string): KeywordInput[] {
 type ActiveTab = 'wizard' | 'audits' | 'workspaces';
 
 export default function App() {
+  const [uiLang, setUiLang] = useState<UiLanguage>('en');
+  const t = TRANSLATIONS[uiLang];
+
   const [activeTab, setActiveTab] = useState<ActiveTab>('wizard');
   const [step, setStep] = useState<WizardStep>(1);
   const [maxReachedStep, setMaxReachedStep] = useState<WizardStep>(1);
@@ -173,7 +173,7 @@ export default function App() {
     targetAudience: '',
     geography: 'Bogotá, Colombia',
     differentiators: '',
-    primaryGoal: 'Win non-branded AI discovery',
+    primaryGoal: TRANSLATIONS.en.step3.goals[0],
   });
   const [selectedEngines, setSelectedEngines] = useState<LLMEngine[]>([
     'chatgpt',
@@ -206,6 +206,17 @@ export default function App() {
   // Persisted Firestore collections
   const [savedAudits, setSavedAudits] = useState<AuditRunDoc[]>([]);
   const [savedWorkspaces, setSavedWorkspaces] = useState<AuditWorkspaceDoc[]>([]);
+
+  const handleUiLanguageChange = (nextLang: UiLanguage) => {
+    const prevGoals = TRANSLATIONS[uiLang].step3.goals as readonly string[];
+    const nextGoals = TRANSLATIONS[nextLang].step3.goals;
+    const goalIdx = prevGoals.indexOf(businessContext.primaryGoal);
+    if (goalIdx >= 0) {
+      setBusinessContext((prev) => ({ ...prev, primaryGoal: nextGoals[goalIdx] }));
+    }
+    setUiLang(nextLang);
+    setLanguage(nextLang);
+  };
 
   useEffect(() => {
     let unsubAudits: Unsubscribe | null = null;
@@ -327,26 +338,24 @@ export default function App() {
       },
     ]);
     setBusinessContext({
-      productsServices: 'fiestas infantiles, playground por horas, cafetería familiar, talleres para niños',
+      productsServices:
+        'fiestas infantiles, playground por horas, cafetería familiar, talleres para niños',
       targetAudience: 'Familias con niños pequeños en Bogotá',
       geography: 'Bogotá, Colombia',
-      differentiators: 'Espacios seguros diseñados para crianza respetuosa y salones privados de cumpleaños',
-      primaryGoal: 'Win non-branded AI discovery',
+      differentiators:
+        'Espacios seguros diseñados para crianza respetuosa y salones privados de cumpleaños',
+      primaryGoal: t.step3.goals[0],
     });
-    setStatusMessage('Loaded Nidho Playground sample profile.');
+    setStatusMessage(t.messages.sampleLoaded);
   };
 
   /* ---- Step 2 Transition: Discover Competitor Websites ---- */
   const handleDiscoverCompetitors = async (list: { name: string; url: string }[]) => {
     setErrorMessage(null);
     setTransitionStage({
-      title: 'Extracting competitor links',
-      subtitle: 'Locating official domains, verifying live websites, and mapping key service pages.',
-      milestones: [
-        'Querying Open Knowledge Graph for official competitor websites',
-        'Verifying live domain reachability and canonical URLs',
-        'Extracting key product, pricing, and service page links',
-      ],
+      title: t.transitions.competitors.title,
+      subtitle: t.transitions.competitors.subtitle,
+      milestones: [...t.transitions.competitors.milestones],
     });
     try {
       const [response] = await Promise.all([
@@ -366,9 +375,7 @@ export default function App() {
       }
       setCompetitors(payload.competitors);
       const verifiedCount = payload.competitors.filter((c) => c.verified).length;
-      setStatusMessage(
-        `Verified ${verifiedCount} of ${payload.competitors.length} competitor websites.`
-      );
+      setStatusMessage(t.messages.verifiedCompetitors(verifiedCount, payload.competitors.length));
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Competitor discovery failed.');
     } finally {
@@ -380,14 +387,9 @@ export default function App() {
   const handleRunHighLevelAudit = async () => {
     setErrorMessage(null);
     setTransitionStage({
-      title: 'Running high-level keyword audit',
-      subtitle: `Scanning ${clientBrand || 'client'} pages, competitor topics, and live search demand before validation.`,
-      milestones: [
-        'Crawling client website, internal links, and sitemap',
-        'Analyzing uploaded brand assets and business profile',
-        'Expanding core services via Google Search Suggest',
-        'Flagging proprietary brand terms & off-topic editorial copy',
-      ],
+      title: t.transitions.highLevelAudit.title,
+      subtitle: t.transitions.highLevelAudit.subtitle(clientBrand),
+      milestones: [...t.transitions.highLevelAudit.milestones],
     });
     try {
       const [response] = await Promise.all([
@@ -443,20 +445,15 @@ export default function App() {
       }));
 
     if (!approvedKeywords.length) {
-      setErrorMessage('Select at least one validated keyword to generate the report.');
+      setErrorMessage(t.messages.selectKeywordError);
       return;
     }
 
     setErrorMessage(null);
     setTransitionStage({
-      title: 'Building your comparative authority report',
-      subtitle: 'Synthesizing AI visibility, Google Trends demand, and live open-source SEO readiness.',
-      milestones: [
-        'Querying Google Trends & live Search Suggest demand',
-        'Checking Wikidata Knowledge Graph entity presence',
-        'Auditing AI crawler permissions (robots.txt, llms.txt & JSON-LD)',
-        'Scoring Brand Authority and building SWOT action plan',
-      ],
+      title: t.transitions.finalReport.title,
+      subtitle: t.transitions.finalReport.subtitle,
+      milestones: [...t.transitions.finalReport.milestones],
     });
 
     try {
@@ -506,9 +503,9 @@ export default function App() {
       setSwotFilter('all');
       setExpandedKeyword(null);
       const contextNote = [
-        businessContext.primaryGoal ? `Goal: ${businessContext.primaryGoal}` : '',
-        businessContext.geography ? `Market: ${businessContext.geography}` : '',
-        businessContext.productsServices ? `Offerings: ${businessContext.productsServices}` : '',
+        businessContext.primaryGoal ? `${businessContext.primaryGoal}` : '',
+        businessContext.geography ? `${businessContext.geography}` : '',
+        businessContext.productsServices ? `${businessContext.productsServices}` : '',
       ]
         .filter(Boolean)
         .join(' · ');
@@ -536,15 +533,15 @@ export default function App() {
         relevanceScore: 90,
         occurrences: 1,
         sources: [`csv:${file.name}`],
-        sampleContext: `Imported from ${file.name}`,
+        sampleContext: file.name,
         sourceType: 'client_asset',
         validationCategory: 'core_service',
         recommendedKeep: true,
-        validationReason: `Imported from ${file.name}.`,
+        validationReason: t.step4.tabs.core_service.helper,
       }));
     setCandidates((prev) => [...additions, ...prev]);
     setSelectedKeywords((prev) => new Set([...prev, ...additions.map((a) => a.keyword)]));
-    setStatusMessage(`Imported ${additions.length} keywords from ${file.name}.`);
+    setStatusMessage(t.messages.importedCsv(additions.length, file.name));
   };
 
   const toggleEngine = (engine: LLMEngine) => {
@@ -605,11 +602,11 @@ export default function App() {
           notes: docPayload.notes,
           updatedAt: now,
         });
-        setStatusMessage('Notes saved.');
+        setStatusMessage(t.messages.notesSaved);
       } else {
         const created = await addDoc(collection(db, 'audits'), docPayload);
         setActiveAuditId(created.id);
-        setStatusMessage('Audit saved to your history.');
+        setStatusMessage(t.messages.auditSaved);
       }
     } catch (err: unknown) {
       try {
@@ -640,7 +637,7 @@ export default function App() {
         }));
 
     if (!approvedKeywords.length) {
-      setErrorMessage('Complete keyword validation before saving a workspace preset.');
+      setErrorMessage(t.messages.selectKeywordError);
       return;
     }
 
@@ -668,7 +665,7 @@ export default function App() {
 
       const created = await addDoc(collection(db, 'workspaces'), payload);
       setActiveWorkspaceId(created.id);
-      setStatusMessage(`Workspace "${name}" saved.`);
+      setStatusMessage(t.messages.workspaceSaved(name));
     } catch (err: unknown) {
       try {
         handleFirestoreError(err, OperationType.WRITE, 'workspaces');
@@ -687,7 +684,7 @@ export default function App() {
     try {
       await deleteDoc(doc(db, 'audits', auditId));
       if (activeAuditId === auditId) setActiveAuditId(null);
-      setStatusMessage('Audit deleted.');
+      setStatusMessage(t.messages.auditDeleted);
     } catch (err: unknown) {
       try {
         handleFirestoreError(err, OperationType.DELETE, `audits/${auditId}`);
@@ -702,7 +699,7 @@ export default function App() {
     try {
       await deleteDoc(doc(db, 'workspaces', workspaceId));
       if (activeWorkspaceId === workspaceId) setActiveWorkspaceId(null);
-      setStatusMessage('Workspace deleted.');
+      setStatusMessage(t.messages.workspaceDeleted);
     } catch (err: unknown) {
       try {
         handleFirestoreError(err, OperationType.DELETE, `workspaces/${workspaceId}`);
@@ -737,7 +734,7 @@ export default function App() {
     setActiveTab('wizard');
     setStep(5);
     setMaxReachedStep(5);
-    setStatusMessage(`Opened "${audit.title}".`);
+    setStatusMessage(t.messages.openedAudit(audit.title));
   };
 
   const handleLoadWorkspace = (ws: AuditWorkspaceDoc) => {
@@ -761,18 +758,18 @@ export default function App() {
       relevanceScore: 90,
       occurrences: 1,
       sources: ['saved-workspace'],
-      sampleContext: 'Loaded from saved workspace',
+      sampleContext: 'Saved workspace',
       sourceType: 'client_asset',
       validationCategory: 'core_service',
       recommendedKeep: true,
-      validationReason: 'Loaded from your saved workspace preset.',
+      validationReason: t.step4.tabs.core_service.helper,
     }));
     setCandidates(restoredCandidates);
     setSelectedKeywords(new Set(restoredCandidates.map((c) => c.keyword)));
     setActiveTab('wizard');
     setStep(4);
     setMaxReachedStep(4);
-    setStatusMessage(`Loaded workspace "${ws.name}". Review keywords or generate report.`);
+    setStatusMessage(t.messages.loadedWorkspace(ws.name));
   };
 
   const handleResetWizard = () => {
@@ -828,7 +825,7 @@ export default function App() {
               <Compass className="h-4 w-4" />
             </div>
             <span className="text-[16px] font-semibold tracking-[-0.02em] text-[#1D1D1F]">
-              GEO Audit
+              {t.brandTitle}
             </span>
           </button>
 
@@ -838,9 +835,9 @@ export default function App() {
           >
             {(
               [
-                { id: 'wizard', label: 'Guided Audit', count: 0 },
-                { id: 'audits', label: 'Saved Audits', count: savedAudits.length },
-                { id: 'workspaces', label: 'Workspaces', count: savedWorkspaces.length },
+                { id: 'wizard', label: t.nav.wizard, count: 0 },
+                { id: 'audits', label: t.nav.audits, count: savedAudits.length },
+                { id: 'workspaces', label: t.nav.workspaces, count: savedWorkspaces.length },
               ] as const
             ).map((tab) => {
               const active = activeTab === tab.id;
@@ -870,12 +867,31 @@ export default function App() {
             })}
           </nav>
 
+          {/* Language Switcher Dropdown & Account Controls */}
           <div className="flex items-center gap-2.5">
+            <div className="relative inline-flex items-center">
+              <Globe className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#6E6E73]" />
+              <select
+                id="ui-language-switcher"
+                aria-label={t.nav.languageLabel}
+                value={uiLang}
+                onChange={(e) => handleUiLanguageChange(e.target.value as UiLanguage)}
+                className="appearance-none rounded-full border border-black/[0.06] bg-[#F5F5F7] py-1.5 pr-7 pl-8 text-[12px] font-medium text-[#1D1D1F] transition outline-none hover:bg-[#E8E8ED] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30"
+              >
+                {UI_LANGUAGES.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-[#86868B]" />
+            </div>
+
             {authReady && user ? (
               <div className="flex items-center gap-3">
                 <div className="hidden text-right sm:block">
                   <p className="text-[13px] font-medium text-[#1D1D1F]">
-                    {user.displayName || 'Signed In'}
+                    {user.displayName || t.nav.signedIn}
                   </p>
                   <p className="text-[11px] text-[#86868B]">{user.email}</p>
                 </div>
@@ -884,7 +900,7 @@ export default function App() {
                   onClick={() => void signOutUser()}
                   className="apple-btn-secondary px-3.5 py-1.5 text-[12px]"
                 >
-                  Sign out
+                  {t.nav.signOut}
                 </button>
               </div>
             ) : (
@@ -893,7 +909,7 @@ export default function App() {
                 onClick={() => void handleSignInClick()}
                 className="apple-btn-secondary px-4 py-1.5 text-[13px]"
               >
-                Sign in with Google
+                {t.nav.signIn}
               </button>
             )}
           </div>
@@ -904,14 +920,14 @@ export default function App() {
         {/* Embedded preview fallback */}
         {(needsExternalSignIn || isEmbeddedPreview()) && !user && (
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-5 py-3.5 text-[13px] text-[#6E6E73] shadow-xs ring-1 ring-black/[0.06]">
-            <span>Open in a full browser tab to sign in and keep your audits synced.</span>
+            <span>{t.banners.embeddedPrompt}</span>
             <a
               href={getStandaloneUrl()}
               target="_blank"
               rel="noopener noreferrer"
               className="apple-btn-primary inline-flex items-center gap-1.5 px-4 py-1.5 text-[12px]"
             >
-              Open in Browser to Sign In
+              {t.banners.openInBrowser}
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
           </div>
@@ -928,7 +944,7 @@ export default function App() {
               onClick={() => setErrorMessage(null)}
               className="shrink-0 font-medium hover:underline"
             >
-              Dismiss
+              {t.banners.dismiss}
             </button>
           </div>
         )}
@@ -944,7 +960,7 @@ export default function App() {
               onClick={() => setStatusMessage(null)}
               className="text-[12px] font-medium opacity-75 hover:opacity-100"
             >
-              Dismiss
+              {t.banners.dismiss}
             </button>
           </div>
         )}
@@ -957,6 +973,7 @@ export default function App() {
                 currentStep={step}
                 maxReachedStep={maxReachedStep}
                 onSelectStep={(s) => setStep(s)}
+                t={t}
               />
             )}
 
@@ -964,6 +981,7 @@ export default function App() {
               <TransitionScreen config={transitionStage} />
             ) : step === 1 ? (
               <Step1Client
+                t={t}
                 clientBrand={clientBrand}
                 setClientBrand={setClientBrand}
                 websiteUrl={websiteUrl}
@@ -985,6 +1003,7 @@ export default function App() {
               />
             ) : step === 2 ? (
               <Step2Competitors
+                t={t}
                 competitors={competitors}
                 setCompetitors={setCompetitors}
                 onDiscoverCompetitors={handleDiscoverCompetitors}
@@ -993,6 +1012,7 @@ export default function App() {
               />
             ) : step === 3 ? (
               <Step3Business
+                t={t}
                 clientBrand={clientBrand}
                 businessContext={businessContext}
                 setBusinessContext={setBusinessContext}
@@ -1003,6 +1023,7 @@ export default function App() {
               />
             ) : step === 4 ? (
               <Step4ValidateKeywords
+                t={t}
                 auditResult={highLevelAudit}
                 candidates={candidates}
                 setCandidates={setCandidates}
@@ -1016,22 +1037,21 @@ export default function App() {
               /* ==================== STEP 5: EXECUTIVE REPORT ==================== */
               report && (
                 <div className="mx-auto max-w-5xl space-y-6">
-                  {/* Report Hero Header */}
                   <div className="flex flex-wrap items-end justify-between gap-4">
                     <div>
                       <p className="text-[12px] font-semibold tracking-wide text-[#0071E3] uppercase">
-                        Step 5 of 5 · Comparative Authority Report
+                        {t.report.kicker}
                       </p>
                       <h1 className="mt-1 text-[32px] leading-tight font-semibold tracking-[-0.03em] text-[#1D1D1F] sm:text-[36px]">
                         {report.clientBrand}
                       </h1>
                       <p className="mt-1 text-[14px] text-[#6E6E73]">
-                        Benchmarked against {report.competitors.join(', ')} · {report.totalKeywords}{' '}
-                        validated keywords
+                        {t.report.benchmarkedAgainst} {report.competitors.join(', ')} ·{' '}
+                        {report.totalKeywords} {t.report.validatedKeywords}
                         {clientAuthority && (
                           <>
                             {' '}
-                            · Authority Score{' '}
+                            · {t.report.authorityScore}{' '}
                             <span className="tabular-nums font-semibold text-[#1D1D1F]">
                               {clientAuthority.authorityIndex.toFixed(1)}/100
                             </span>
@@ -1047,7 +1067,7 @@ export default function App() {
                         className="apple-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-[12px]"
                       >
                         <RotateCcw className="h-3.5 w-3.5 text-[#6E6E73]" />
-                        New Audit
+                        {t.report.newAudit}
                       </button>
                       <button
                         type="button"
@@ -1057,12 +1077,12 @@ export default function App() {
                         {copiedMd ? (
                           <>
                             <Check className="h-3.5 w-3.5 text-[#248A3D]" />
-                            Copied
+                            {t.report.copied}
                           </>
                         ) : (
                           <>
                             <Copy className="h-3.5 w-3.5 text-[#6E6E73]" />
-                            Copy Report
+                            {t.report.copyReport}
                           </>
                         )}
                       </button>
@@ -1078,7 +1098,7 @@ export default function App() {
                         className="apple-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-[12px]"
                       >
                         <Download className="h-3.5 w-3.5 text-[#6E6E73]" />
-                        Markdown
+                        {t.report.markdown}
                       </button>
                       <button
                         type="button"
@@ -1091,7 +1111,7 @@ export default function App() {
                         }
                         className="apple-btn-secondary px-3.5 py-2 text-[12px]"
                       >
-                        JSON
+                        {t.report.json}
                       </button>
                       <button
                         type="button"
@@ -1099,7 +1119,7 @@ export default function App() {
                         onClick={() => void handleSaveWorkspace()}
                         className="apple-btn-secondary px-3.5 py-2 text-[12px] disabled:opacity-40"
                       >
-                        Save Preset
+                        {t.report.savePreset}
                       </button>
                       <button
                         type="button"
@@ -1107,7 +1127,7 @@ export default function App() {
                         onClick={() => void handleSaveAudit()}
                         className="apple-btn-primary px-5 py-2 text-[13px] disabled:opacity-40"
                       >
-                        {activeAuditId ? 'Save Notes' : 'Save Audit'}
+                        {activeAuditId ? t.report.saveNotes : t.report.saveAudit}
                       </button>
                     </div>
                   </div>
@@ -1135,7 +1155,7 @@ export default function App() {
                             <div className="flex items-center gap-2">
                               <span className={`h-2 w-2 rounded-full ${style.dot}`} />
                               <span className="text-[13px] font-medium text-[#6E6E73]">
-                                {style.label}
+                                {t.report.swot[cat]}
                               </span>
                             </div>
                             <div className="mt-3 flex items-baseline gap-2">
@@ -1156,7 +1176,7 @@ export default function App() {
                   {report.keyInsights.length > 0 && (
                     <section className="apple-card p-6">
                       <h2 className="mb-3 text-[16px] font-semibold text-[#1D1D1F]">
-                        Key Takeaways
+                        {t.report.keyTakeaways}
                       </h2>
                       <ul className="space-y-2.5 text-[14px] leading-relaxed text-[#424245]">
                         {report.keyInsights.map((insight, idx) => (
@@ -1173,20 +1193,20 @@ export default function App() {
                   <section className="apple-card overflow-hidden">
                     <div className="border-b border-black/[0.06] px-6 py-4">
                       <h2 className="text-[16px] font-semibold text-[#1D1D1F]">
-                        Brand Authority Ranking
+                        {t.report.authorityRanking}
                       </h2>
                     </div>
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-[13px]">
                         <thead className="border-b border-black/[0.05] bg-[#FAFAFC] text-[11px] font-semibold tracking-wide text-[#86868B] uppercase">
                           <tr>
-                            <th className="px-6 py-3">Rank</th>
-                            <th className="px-4 py-3">Brand</th>
-                            <th className="px-4 py-3">Authority</th>
-                            <th className="px-4 py-3 text-right">Citations</th>
-                            <th className="px-4 py-3 text-right">Mentions</th>
-                            <th className="px-4 py-3 text-right">Sentiment</th>
-                            <th className="px-6 py-3 text-right">Search Vis.</th>
+                            <th className="px-6 py-3">{t.report.cols.rank}</th>
+                            <th className="px-4 py-3">{t.report.cols.brand}</th>
+                            <th className="px-4 py-3">{t.report.cols.authority}</th>
+                            <th className="px-4 py-3 text-right">{t.report.cols.citations}</th>
+                            <th className="px-4 py-3 text-right">{t.report.cols.mentions}</th>
+                            <th className="px-4 py-3 text-right">{t.report.cols.sentiment}</th>
+                            <th className="px-6 py-3 text-right">{t.report.cols.searchVis}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-black/[0.05]">
@@ -1203,7 +1223,7 @@ export default function App() {
                                   {score.brand}
                                   {score.isClient && (
                                     <span className="rounded-full bg-[#0071E3]/12 px-2 py-0.5 text-[11px] font-medium text-[#0071E3]">
-                                      You
+                                      {t.report.youBadge}
                                     </span>
                                   )}
                                 </span>
@@ -1244,17 +1264,17 @@ export default function App() {
                   </section>
 
                   {/* Live Google Trends & Open-Source SEO Intelligence */}
-                  {seoData && <SeoIntelligencePanel seoData={seoData} />}
+                  {seoData && <SeoIntelligencePanel seoData={seoData} t={t} />}
 
                   {/* Keyword Positioning Matrix */}
                   <section className="apple-card overflow-hidden">
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] px-6 py-4">
                       <div>
                         <h2 className="text-[16px] font-semibold text-[#1D1D1F]">
-                          Keyword Positioning
+                          {t.report.keywordPositioning}
                         </h2>
                         <p className="text-[12px] text-[#86868B]">
-                          Select any validated keyword to inspect rationale and recommended actions
+                          {t.report.keywordPositioningHint}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -1264,7 +1284,7 @@ export default function App() {
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Search keywords"
+                            placeholder={t.report.searchKeywords}
                             className="rounded-full bg-[#F5F5F7] py-1.5 pr-3.5 pl-8 text-[13px] text-[#1D1D1F] placeholder-[#86868B] outline-none focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30"
                           />
                         </div>
@@ -1274,7 +1294,7 @@ export default function App() {
                             onClick={() => setSwotFilter('all')}
                             className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] font-medium text-[#0071E3] hover:bg-[#E8E8ED]"
                           >
-                            Show all
+                            {t.report.showAll}
                           </button>
                         )}
                       </div>
@@ -1296,7 +1316,8 @@ export default function App() {
                                   {kp.keyword}
                                 </p>
                                 <p className="tabular-nums mt-0.5 text-[12px] capitalize text-[#86868B]">
-                                  {kp.topicCluster.replace(/-/g, ' ')} · {kp.intent} ·{' '}
+                                  {kp.topicCluster.replace(/-/g, ' ')} ·{' '}
+                                  {t.step4.intents[kp.intent]} ·{' '}
                                   {kp.monthlySearchVolume.toLocaleString('en-US')}/mo
                                 </p>
                               </div>
@@ -1306,7 +1327,8 @@ export default function App() {
                                   {kp.clientLlmVisibility.toFixed(1)}
                                 </p>
                                 <p className="text-[11px] text-[#86868B]">
-                                  AI Score · {kp.clientSerpRank ? `#${kp.clientSerpRank}` : 'Unranked'}
+                                  {t.report.aiScore} ·{' '}
+                                  {kp.clientSerpRank ? `#${kp.clientSerpRank}` : t.report.unranked}
                                 </p>
                               </div>
 
@@ -1315,7 +1337,7 @@ export default function App() {
                                   {kp.topCompetitor || '—'}
                                 </p>
                                 <p className="tabular-nums text-[11px] text-[#86868B]">
-                                  Rival {kp.topCompetitorLlmVisibility.toFixed(1)}
+                                  {t.report.rival} {kp.topCompetitorLlmVisibility.toFixed(1)}
                                 </p>
                               </div>
 
@@ -1334,9 +1356,9 @@ export default function App() {
                                   {kp.visibilityGap.toFixed(1)}
                                 </span>
                                 <span
-                                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${pillClass}`}
+                                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${pillClass}`}
                                 >
-                                  {kp.swotCategory}
+                                  {t.report.swot[kp.swotCategory]}
                                 </span>
                                 {isExpanded ? (
                                   <ChevronUp className="h-4 w-4 text-[#86868B]" />
@@ -1352,7 +1374,7 @@ export default function App() {
                                   <div className="space-y-3">
                                     <div>
                                       <p className="text-[11px] font-semibold tracking-wide text-[#86868B] uppercase">
-                                        Why it scored here
+                                        {t.report.whyScored}
                                       </p>
                                       <p className="mt-1 text-[13px] leading-relaxed text-[#424245]">
                                         {kp.rationale}
@@ -1360,7 +1382,7 @@ export default function App() {
                                     </div>
                                     <div>
                                       <p className="text-[11px] font-semibold tracking-wide text-[#0071E3] uppercase">
-                                        Recommended next step
+                                        {t.report.recommendedStep}
                                       </p>
                                       <p className="mt-1 text-[13px] leading-relaxed text-[#1D1D1F]">
                                         {kp.recommendedAction}
@@ -1370,14 +1392,14 @@ export default function App() {
 
                                   <div>
                                     <p className="text-[11px] font-semibold tracking-wide text-[#86868B] uppercase">
-                                      Competitor Comparison
+                                      {t.report.competitorComparison}
                                     </p>
                                     <p className="tabular-nums mt-1 mb-3 text-[12px] text-[#6E6E73]">
-                                      Organic clicks:{' '}
+                                      {t.report.organicClicks}:{' '}
                                       <strong className="font-medium text-[#1D1D1F]">
                                         {kp.clientGscClicks.toLocaleString('en-US')}
                                       </strong>{' '}
-                                      · Impressions:{' '}
+                                      · {t.report.impressions}:{' '}
                                       <strong className="font-medium text-[#1D1D1F]">
                                         {kp.clientGscImpressions.toLocaleString('en-US')}
                                       </strong>
@@ -1392,8 +1414,8 @@ export default function App() {
                                             {cp.brand}
                                           </span>
                                           <span className="tabular-nums text-[#6E6E73]">
-                                            AI {cp.llmVisibilityScore.toFixed(1)} · Cited{' '}
-                                            {cp.citedCount}/{cp.probeCount} · Search{' '}
+                                            AI {cp.llmVisibilityScore.toFixed(1)} · {t.report.cited}{' '}
+                                            {cp.citedCount}/{cp.probeCount} · {t.report.searchRank}{' '}
                                             {cp.serpRank ? `#${cp.serpRank}` : '—'}
                                           </span>
                                         </div>
@@ -1416,7 +1438,7 @@ export default function App() {
                         htmlFor="executive-notes"
                         className="text-[14px] font-semibold text-[#1D1D1F]"
                       >
-                        Executive Notes
+                        {t.report.executiveNotes}
                       </label>
                       <span className="tabular-nums text-[12px] text-[#86868B]">
                         {auditNotes.length} / 2000
@@ -1428,7 +1450,7 @@ export default function App() {
                       maxLength={2000}
                       value={auditNotes}
                       onChange={(e) => setAuditNotes(e.target.value)}
-                      placeholder="Capture strategic notes, priorities, or follow-ups for this client…"
+                      placeholder={t.report.notesPlaceholder}
                       className="apple-input p-3.5 text-[14px] leading-relaxed"
                     />
                   </section>
@@ -1443,29 +1465,25 @@ export default function App() {
           <div className="mx-auto max-w-5xl">
             <div className="mb-7">
               <h1 className="text-[30px] font-semibold tracking-[-0.03em] text-[#1D1D1F]">
-                Saved Audits
+                {t.savedAudits.title}
               </h1>
-              <p className="mt-1 text-[14px] text-[#6E6E73]">
-                Reopen past brand authority reports, review notes, or export findings.
-              </p>
+              <p className="mt-1 text-[14px] text-[#6E6E73]">{t.savedAudits.subtitle}</p>
             </div>
 
             {!user ? (
               <div className="apple-card p-12 text-center">
-                <p className="mb-5 text-[15px] text-[#6E6E73]">
-                  Sign in to view and save your audit history.
-                </p>
+                <p className="mb-5 text-[15px] text-[#6E6E73]">{t.savedAudits.signInPrompt}</p>
                 <button
                   type="button"
                   onClick={() => void handleSignInClick()}
                   className="apple-btn-primary px-6 py-2.5 text-[14px]"
                 >
-                  Sign in with Google
+                  {t.nav.signIn}
                 </button>
               </div>
             ) : savedAudits.length === 0 ? (
               <div className="apple-card p-12 text-center text-[15px] text-[#86868B]">
-                No saved audits yet. Complete the guided audit and select Save Audit.
+                {t.savedAudits.empty}
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -1483,10 +1501,11 @@ export default function App() {
                               {audit.title}
                             </h2>
                             <p className="mt-1 text-[12px] text-[#86868B]">
-                              {new Date(audit.generatedAt).toLocaleDateString(undefined, {
-                                dateStyle: 'medium',
-                              })}{' '}
-                              · {audit.totalKeywords} keywords
+                              {new Date(audit.generatedAt).toLocaleDateString(
+                                uiLang === 'es' ? 'es-CO' : 'en-US',
+                                { dateStyle: 'medium' }
+                              )}{' '}
+                              · {audit.totalKeywords} {t.savedAudits.keywords}
                             </p>
                           </div>
                           {clientScore && (
@@ -1498,16 +1517,16 @@ export default function App() {
 
                         <div className="mt-4 flex flex-wrap gap-2 text-[12px] font-medium">
                           <span className="rounded-full bg-[#34C759]/12 px-2.5 py-0.5 text-[#1D7A34]">
-                            {audit.swotSummary.strength} Strengths
+                            {audit.swotSummary.strength} {t.report.swot.strength}
                           </span>
                           <span className="rounded-full bg-[#FF9F0A]/15 px-2.5 py-0.5 text-[#9A4E00]">
-                            {audit.swotSummary.weakness} Weaknesses
+                            {audit.swotSummary.weakness} {t.report.swot.weakness}
                           </span>
                           <span className="rounded-full bg-[#0071E3]/10 px-2.5 py-0.5 text-[#005BB5]">
-                            {audit.swotSummary.opportunity} Opportunities
+                            {audit.swotSummary.opportunity} {t.report.swot.opportunity}
                           </span>
                           <span className="rounded-full bg-[#FF3B30]/10 px-2.5 py-0.5 text-[#C81E1E]">
-                            {audit.swotSummary.threat} Threats
+                            {audit.swotSummary.threat} {t.report.swot.threat}
                           </span>
                         </div>
 
@@ -1525,7 +1544,7 @@ export default function App() {
                             onClick={() => handleOpenSavedAudit(audit)}
                             className="apple-btn-primary px-4 py-1.5 text-[13px]"
                           >
-                            Open
+                            {t.savedAudits.open}
                           </button>
                           <button
                             type="button"
@@ -1539,7 +1558,7 @@ export default function App() {
                             className="apple-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12px]"
                           >
                             <Download className="h-3.5 w-3.5 text-[#6E6E73]" />
-                            Export
+                            {t.savedAudits.export}
                           </button>
                         </div>
                         <button
@@ -1564,29 +1583,25 @@ export default function App() {
           <div className="mx-auto max-w-5xl">
             <div className="mb-7">
               <h1 className="text-[30px] font-semibold tracking-[-0.03em] text-[#1D1D1F]">
-                Workspaces
+                {t.workspaces.title}
               </h1>
-              <p className="mt-1 text-[14px] text-[#6E6E73]">
-                Saved client profiles and validated keyword lists ready to re-audit anytime.
-              </p>
+              <p className="mt-1 text-[14px] text-[#6E6E73]">{t.workspaces.subtitle}</p>
             </div>
 
             {!user ? (
               <div className="apple-card p-12 text-center">
-                <p className="mb-5 text-[15px] text-[#6E6E73]">
-                  Sign in to save and reuse brand workspaces.
-                </p>
+                <p className="mb-5 text-[15px] text-[#6E6E73]">{t.workspaces.signInPrompt}</p>
                 <button
                   type="button"
                   onClick={() => void handleSignInClick()}
                   className="apple-btn-primary px-6 py-2.5 text-[14px]"
                 >
-                  Sign in with Google
+                  {t.nav.signIn}
                 </button>
               </div>
             ) : savedWorkspaces.length === 0 ? (
               <div className="apple-card p-12 text-center text-[15px] text-[#86868B]">
-                No workspaces saved yet. Complete a guided audit and select Save Preset.
+                {t.workspaces.empty}
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -1602,7 +1617,8 @@ export default function App() {
                         vs {ws.competitors.join(', ')}
                       </p>
                       <p className="mt-1 text-[12px] text-[#86868B]">
-                        {ws.keywords.length} validated keywords · {ws.engines.length} AI engines
+                        {ws.keywords.length} {t.workspaces.validatedKeywords} · {ws.engines.length}{' '}
+                        {t.workspaces.aiEngines}
                       </p>
                     </div>
                     <div className="mt-5 flex items-center justify-between border-t border-black/[0.06] pt-4">
@@ -1611,7 +1627,7 @@ export default function App() {
                         onClick={() => handleLoadWorkspace(ws)}
                         className="apple-btn-primary px-4 py-1.5 text-[13px]"
                       >
-                        Load &amp; Validate
+                        {t.workspaces.loadAndValidate}
                       </button>
                       <button
                         type="button"
