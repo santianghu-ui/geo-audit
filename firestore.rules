@@ -250,6 +250,7 @@ service cloud.firestore {
           'lastAuditAt',
           'lastError',
           'overrideStatus',
+          'isTestAccount',
           'adminNotes',
           'createdAt',
           'updatedAt'
@@ -272,6 +273,7 @@ service cloud.firestore {
         && (!('lastAuditAt' in data) || (data.lastAuditAt is string && data.lastAuditAt.size() <= 64))
         && (!('lastError' in data) || (data.lastError is string && data.lastError.size() <= 400))
         && (!('overrideStatus' in data) || data.overrideStatus in ['normal', 'error_flagged', 'override_cleared'])
+        && (!('isTestAccount' in data) || data.isTestAccount is bool)
         && (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 2000))
         && isNonEmptyString(data.createdAt, 64)
         && isNonEmptyString(data.updatedAt, 64);
@@ -437,6 +439,11 @@ service cloud.firestore {
       allow delete: if isDocOwner();
     }
 
+    function isTestAccountOwner(uid) {
+      return exists(/databases/$(database)/documents/clientProfiles/$(uid))
+        && get(/databases/$(database)/documents/clientProfiles/$(uid)).data.get('isTestAccount', false) == true;
+    }
+
     match /clientProfiles/{userId} {
       allow get: if (isAuthenticated() && userId == request.auth.uid) || isAdmin();
       allow list: if isAdmin();
@@ -448,13 +455,14 @@ service cloud.firestore {
         && request.resource.data.creditsBalance == 3
         && request.resource.data.totalAuditsRun == 0
         && !('adminNotes' in request.resource.data)
+        && (!('isTestAccount' in request.resource.data) || isAdmin())
         && isValidClientProfile(request.resource.data);
       allow update: if (
           isAuthenticated()
           && userId == request.auth.uid
           && resource.data.ownerId == request.auth.uid
           && isValidClientProfile(request.resource.data)
-          && areImmutableFieldsUnchanged(['ownerId', 'createdAt', 'adminNotes'])
+          && areImmutableFieldsUnchanged(['ownerId', 'createdAt', 'adminNotes', 'isTestAccount'])
           && request.resource.data.totalAuditsRun >= resource.data.totalAuditsRun
           && request.resource.data.totalAuditsRun <= resource.data.totalAuditsRun + 1
           && request.resource.data.creditsBalance <= resource.data.creditsBalance + 40
@@ -511,7 +519,8 @@ service cloud.firestore {
           && request.resource.data.type == 'admin_adjustment'
           && request.resource.data.delta >= -10000 && request.resource.data.delta <= 10000
         );
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isAdmin() && isTestAccountOwner(resource.data.ownerId);
     }
 
     match /consultingInquiries/{inquiryId} {
@@ -524,7 +533,7 @@ service cloud.firestore {
         && isValidConsultingInquiry(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
         && areImmutableFieldsUnchanged(['ownerId', 'brandName', 'websiteUrl', 'contactEmail', 'focusAreas', 'notes', 'createdAt']);
-      allow delete: if false;
+      allow delete: if isAdmin() && isTestAccountOwner(resource.data.ownerId);
     }
 
     match /{document=**} {

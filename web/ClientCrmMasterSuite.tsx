@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   addDoc,
   collection,
+  deleteDoc,
   doc,
   getDocs,
-  limit,
+  setDoc,
   updateDoc,
 } from 'firebase/firestore';
 import {
@@ -12,6 +13,7 @@ import {
   CheckCircle2,
   Coins,
   ExternalLink,
+  FlaskConical,
   Globe,
   Loader2,
   Mail,
@@ -22,12 +24,14 @@ import {
   ShieldCheck,
   Sliders,
   Sparkles,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { db } from './firebase';
 import type { UiLanguage } from './i18n';
 
 const ADMIN_EMAIL = 'santianghu@gmail.com';
+const DEFAULT_TEST_EMAILS = new Set(['santianghu@gmail.com']);
 const PUBLIC_HUB_URL = 'https://geo-visibility-hub-1030835590803.us-east1.run.app';
 
 type PlanTier = 'starter_free' | 'growth' | 'pro';
@@ -62,6 +66,7 @@ interface CrmClientProfile {
   lastAuditAt?: string;
   lastError?: string;
   overrideStatus?: 'normal' | 'error_flagged' | 'override_cleared';
+  isTestAccount?: boolean;
   adminNotes?: string;
   createdAt: string;
   updatedAt: string;
@@ -151,7 +156,7 @@ export function ClientCrmMasterSuite({
 
   const [searchTerm, setSearchTerm] = useState('');
   const [filterMode, setFilterMode] = useState<
-    'all' | 'starter_free' | 'growth' | 'pro' | 'errors' | 'leads'
+    'all' | 'starter_free' | 'growth' | 'pro' | 'errors' | 'leads' | 'test'
   >('all');
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
 
@@ -161,11 +166,12 @@ export function ClientCrmMasterSuite({
   const [planDraft, setPlanDraft] = useState<PlanTier>('starter_free');
   const [cycleDraft, setCycleDraft] = useState<BillingCycle>('monthly');
   const [adminNotesDraft, setAdminNotesDraft] = useState('');
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [savingAction, setSavingAction] = useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 3200);
+    window.setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 3800);
   };
 
   const loadCrmData = async () => {
@@ -183,6 +189,27 @@ export function ClientCrmMasterSuite({
       const loadedProfiles = profSnap.docs
         .map((d) => ({ id: d.id, ...(d.data() as Omit<CrmClientProfile, 'id'>) }))
         .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+
+      // Automatically ensure designated test accounts (e.g. santianghu@gmail.com) are flagged in Firestore
+      const now = new Date().toISOString();
+      const normalizedProfiles = await Promise.all(
+        loadedProfiles.map(async (p) => {
+          const emailLower = (p.email || '').trim().toLowerCase();
+          if (DEFAULT_TEST_EMAILS.has(emailLower) && p.isTestAccount !== true) {
+            try {
+              await updateDoc(doc(db, 'clientProfiles', p.id), {
+                isTestAccount: true,
+                updatedAt: now,
+              });
+              return { ...p, isTestAccount: true, updatedAt: now };
+            } catch {
+              return p;
+            }
+          }
+          return p;
+        })
+      );
+
       const loadedAudits = auditSnap.docs
         .map((d) => ({ id: d.id, ...(d.data() as Omit<CrmClientAudit, 'id'>) }))
         .sort((a, b) => (b.generatedAt || '').localeCompare(a.generatedAt || ''));
@@ -193,13 +220,13 @@ export function ClientCrmMasterSuite({
         .map((d) => ({ id: d.id, ...(d.data() as Omit<CrmInquiry, 'id'>) }))
         .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
 
-      setProfiles(loadedProfiles);
+      setProfiles(normalizedProfiles);
       setAudits(loadedAudits);
       setTransactions(loadedTxs);
       setInquiries(loadedInqs);
 
-      if (loadedProfiles.length > 0 && !selectedClientId) {
-        setSelectedClientId(loadedProfiles[0].id);
+      if (normalizedProfiles.length > 0 && !selectedClientId) {
+        setSelectedClientId(normalizedProfiles[0].id);
       }
     } catch (err) {
       setError(
@@ -232,6 +259,7 @@ export function ClientCrmMasterSuite({
       setCycleDraft(selectedClient.billingCycle);
       setAdminNotesDraft(selectedClient.adminNotes ?? '');
       setCreditReason('');
+      setConfirmResetOpen(false);
     }
   }, [selectedClient?.id, selectedClient?.creditsBalance, selectedClient?.planTier]);
 
@@ -250,6 +278,7 @@ export function ClientCrmMasterSuite({
         return false;
       }
       if (filterMode === 'leads' && !inquiryOwnerIds.has(p.ownerId)) return false;
+      if (filterMode === 'test' && !p.isTestAccount) return false;
 
       if (!q) return true;
       return (
@@ -458,8 +487,115 @@ export function ClientCrmMasterSuite({
     }
   };
 
-  // Unused limit import safety check not needed — remove if unused
-  void limit;
+  const handleToggleTestAccount = async () => {
+    if (!selectedClient) return;
+    const nextFlag = !selectedClient.isTestAccount;
+    setSavingAction(true);
+    setError(null);
+    try {
+      const now = new Date().toISOString();
+      await updateDoc(doc(db, 'clientProfiles', selectedClient.id), {
+        isTestAccount: nextFlag,
+        updatedAt: now,
+      });
+      setProfiles((prev) =>
+        prev.map((p) =>
+          p.id === selectedClient.id ? { ...p, isTestAccount: nextFlag, updatedAt: now } : p
+        )
+      );
+      setConfirmResetOpen(false);
+      showToast(
+        nextFlag
+          ? isEs
+            ? 'Cuenta marcada como cuenta de prueba.'
+            : 'Account flagged as a Test Account.'
+          : isEs
+            ? 'Etiqueta de cuenta de prueba removida.'
+            : 'Test Account flag removed.'
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update test account flag.');
+    } finally {
+      setSavingAction(false);
+    }
+  };
+
+  const handleResetTestAccountData = async () => {
+    if (!selectedClient || !selectedClient.isTestAccount) return;
+    setSavingAction(true);
+    setError(null);
+    try {
+      const targetUid = selectedClient.ownerId;
+      const auditsToDelete = audits.filter((a) => a.ownerId === targetUid);
+      const txsToDelete = transactions.filter((tx) => tx.ownerId === targetUid);
+      const inqsToDelete = inquiries.filter((i) => i.ownerId === targetUid);
+
+      // 1. Delete all Client Hub audits, credit transactions, and consulting inquiries for this test UID
+      await Promise.all([
+        ...auditsToDelete.map((a) => deleteDoc(doc(db, 'clientAudits', a.id))),
+        ...txsToDelete.map((tx) => deleteDoc(doc(db, 'creditTransactions', tx.id))),
+        ...inqsToDelete.map((inq) => deleteDoc(doc(db, 'consultingInquiries', inq.id))),
+      ]);
+
+      // 2. Reset clientProfile back to pristine starter state while preserving test flag & immutable keys
+      const now = new Date().toISOString();
+      const cleanProfile: Omit<CrmClientProfile, 'id'> = {
+        ownerId: selectedClient.ownerId,
+        ...(selectedClient.email ? { email: selectedClient.email } : {}),
+        ...(selectedClient.displayName ? { displayName: selectedClient.displayName } : {}),
+        planTier: 'starter_free',
+        billingCycle: 'monthly',
+        creditsBalance: 3,
+        totalAuditsRun: 0,
+        brandName: '',
+        websiteUrl: '',
+        marketGeo: 'CO',
+        language: selectedClient.language || 'es',
+        checklistState: {},
+        lastError: '',
+        overrideStatus: 'normal',
+        isTestAccount: true,
+        ...(selectedClient.adminNotes ? { adminNotes: selectedClient.adminNotes } : {}),
+        createdAt: selectedClient.createdAt,
+        updatedAt: now,
+      };
+      await setDoc(doc(db, 'clientProfiles', selectedClient.id), cleanProfile);
+
+      // 3. Record a single clean starting credit ledger row
+      const freshTxPayload = {
+        ownerId: targetUid,
+        type: 'admin_adjustment',
+        delta: 3,
+        balanceAfter: 3,
+        label: isEs
+          ? 'Reinicio completo de cuenta de prueba (3 créditos iniciales)'
+          : 'Test account full reset (3 fresh starter credits)',
+        createdAt: now,
+      };
+      const freshTxRef = await addDoc(collection(db, 'creditTransactions'), freshTxPayload);
+
+      // 4. Update local CRM state immediately
+      setAudits((prev) => prev.filter((a) => a.ownerId !== targetUid));
+      setInquiries((prev) => prev.filter((i) => i.ownerId !== targetUid));
+      setTransactions((prev) => [
+        { id: freshTxRef.id, ...freshTxPayload },
+        ...prev.filter((tx) => tx.ownerId !== targetUid),
+      ]);
+      setProfiles((prev) =>
+        prev.map((p) => (p.id === selectedClient.id ? { id: selectedClient.id, ...cleanProfile } : p))
+      );
+      setConfirmResetOpen(false);
+      showToast(
+        isEs
+          ? `Cuenta reiniciada: ${auditsToDelete.length} auditorías, ${txsToDelete.length} movimientos y ${inqsToDelete.length} solicitudes eliminadas.`
+          : `Test account wiped clean: ${auditsToDelete.length} audits, ${txsToDelete.length} transactions, and ${inqsToDelete.length} inquiries deleted.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to reset test account data.');
+    } finally {
+      setSavingAction(false);
+    }
+  };
 
   if (!isSignedIn) {
     return (
@@ -632,6 +768,7 @@ export function ClientCrmMasterSuite({
               ['starter_free', isEs ? 'Inicial' : 'Starter'],
               ['growth', isEs ? 'Crecimiento' : 'Growth'],
               ['pro', 'Pro'],
+              ['test', isEs ? 'Pruebas' : 'Test'],
               ['errors', isEs ? 'Con errores' : 'Errors'],
               ['leads', isEs ? 'Leads' : 'Leads'],
             ] as const
@@ -718,12 +855,20 @@ export function ClientCrmMasterSuite({
                       </span>
                     </div>
 
-                    {hasErr && (
-                      <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#FF3B30]/12 px-2.5 py-0.5 text-[10px] font-semibold text-[#C81E1E]">
-                        <AlertTriangle className="h-3 w-3" />
-                        {isEs ? 'Error automático detectado' : 'Automated error flagged'}
-                      </div>
-                    )}
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {client.isTestAccount && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#FF9F0A]/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#9A4E00]">
+                          <FlaskConical className="h-3 w-3" />
+                          {isEs ? 'Cuenta de prueba' : 'Test Account'}
+                        </span>
+                      )}
+                      {hasErr && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#FF3B30]/12 px-2.5 py-0.5 text-[10px] font-semibold text-[#C81E1E]">
+                          <AlertTriangle className="h-3 w-3" />
+                          {isEs ? 'Error automático detectado' : 'Automated error flagged'}
+                        </span>
+                      )}
+                    </div>
                   </button>
                 );
               })}
@@ -759,6 +904,12 @@ export function ClientCrmMasterSuite({
                           : PLAN_LABELS[selectedClient.planTier].en}{' '}
                         · {selectedClient.billingCycle}
                       </span>
+                      {selectedClient.isTestAccount && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#FF9F0A]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#9A4E00]">
+                          <FlaskConical className="h-3 w-3" />
+                          {isEs ? 'Cuenta de prueba' : 'Test Account'}
+                        </span>
+                      )}
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[12px] text-[#6E6E73]">
                       {selectedClient.email && (
@@ -1008,6 +1159,107 @@ export function ClientCrmMasterSuite({
                         : 'Clear Error + Refund 2 Credits'}
                     </button>
                   </div>
+                </div>
+
+                {/* 4. Test Account Flag & Full Client Hub Data Reset */}
+                <div
+                  className={`rounded-2xl p-4 ring-1 ${
+                    selectedClient.isTestAccount
+                      ? 'bg-[#FF9F0A]/[0.08] ring-[#FF9F0A]/30'
+                      : 'bg-[#FAFAFC] ring-black/[0.06]'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <FlaskConical
+                        className={`h-4 w-4 ${
+                          selectedClient.isTestAccount ? 'text-[#9A4E00]' : 'text-[#6E6E73]'
+                        }`}
+                      />
+                      <p className="text-[13px] font-semibold text-[#1D1D1F]">
+                        {isEs
+                          ? 'Cuenta de Prueba y Reinicio Total del Client Hub'
+                          : 'Test Account Flag & Full Client Hub Reset'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={savingAction}
+                      onClick={() => void handleToggleTestAccount()}
+                      className={`rounded-full px-3.5 py-1 text-[11px] font-semibold transition disabled:opacity-50 ${
+                        selectedClient.isTestAccount
+                          ? 'bg-[#FF9F0A]/20 text-[#9A4E00] hover:bg-[#FF9F0A]/30'
+                          : 'bg-white text-[#1D1D1F] ring-1 ring-black/[0.08] hover:bg-[#F5F5F7]'
+                      }`}
+                    >
+                      {selectedClient.isTestAccount
+                        ? isEs
+                          ? 'Quitar marca de prueba'
+                          : 'Unflag Test Account'
+                        : isEs
+                          ? 'Marcar como cuenta de prueba'
+                          : 'Flag as Test Account'}
+                    </button>
+                  </div>
+
+                  <p className="mt-2 text-[12px] leading-relaxed text-[#6E6E73]">
+                    {selectedClient.isTestAccount
+                      ? isEs
+                        ? 'Esta cuenta está marcada como cuenta de prueba. Puedes borrar todas sus auditorías, movimientos de créditos, solicitudes, perfil de negocio y checklist para volverla al estado inicial (Inicial Gratis · 3 créditos).'
+                        : 'This account is flagged as a Test Account. You can wipe all of its Client Hub audits, credit ledger history, consulting inquiries, business profile, and checklist back to a brand-new state (Starter Free · 3 credits).'
+                      : isEs
+                        ? 'Marca esta cuenta como cuenta de prueba para habilitar el reinicio total de datos del Client Hub (bloqueado por seguridad en clientes reales).'
+                        : 'Flag this account as a Test Account to enable full Client Hub data resets (locked by default to protect real client records).'}
+                  </p>
+
+                  {selectedClient.isTestAccount && (
+                    <div className="mt-3">
+                      {!confirmResetOpen ? (
+                        <button
+                          type="button"
+                          disabled={savingAction}
+                          onClick={() => setConfirmResetOpen(true)}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[#FF3B30] px-4 py-2 text-[12px] font-semibold text-white shadow-xs transition hover:bg-[#D70015] disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          {isEs
+                            ? 'Reiniciar todos los datos del Client Hub'
+                            : 'Reset All Client Hub Data'}
+                        </button>
+                      ) : (
+                        <div className="rounded-xl bg-white p-3.5 ring-1 ring-[#FF3B30]/30">
+                          <p className="text-[12px] font-medium text-[#1D1D1F]">
+                            {isEs
+                              ? `¿Confirmas borrar ${selectedAudits.length} auditoría(s), ${selectedTransactions.length} movimiento(s) de crédito, ${selectedInquiries.length} solicitud(es), checklist e información de negocio de ${selectedClient.email || selectedClient.brandName || 'esta cuenta'}? Se restaurará a Inicial Gratis con 3 créditos.`
+                              : `Confirm wiping ${selectedAudits.length} audit(s), ${selectedTransactions.length} credit transaction(s), ${selectedInquiries.length} inquiry(ies), checklist, and business info for ${selectedClient.email || selectedClient.brandName || 'this account'}? Plan will reset to Starter Free with 3 credits.`}
+                          </p>
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              disabled={savingAction}
+                              onClick={() => void handleResetTestAccountData()}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-[#FF3B30] px-4 py-1.5 text-[12px] font-semibold text-white hover:bg-[#D70015] disabled:opacity-50"
+                            >
+                              {savingAction ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-3.5 w-3.5" />
+                              )}
+                              {isEs ? 'Sí, borrar y reiniciar todo' : 'Yes, Wipe & Reset Everything'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={savingAction}
+                              onClick={() => setConfirmResetOpen(false)}
+                              className="apple-btn-secondary px-4 py-1.5 text-[12px]"
+                            >
+                              {isEs ? 'Cancelar' : 'Cancel'}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </section>
 
