@@ -3,6 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runGeoAuditComputation } from './geo-engine.js';
 import { extractKeywordsFromSources } from './keyword-extractor.js';
+import { runHighLevelKeywordAudit } from './high-level-audit.js';
+import { discoverCompetitorLinks, runOpenSeoEnrichment } from './seo-intelligence.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, 'dist');
@@ -31,6 +33,36 @@ app.post('/api/keywords/extract', async (req, res) => {
     res.json(result);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Keyword extraction failed.';
+    res.status(400).json({ error: message });
+  }
+});
+
+app.post('/api/competitors/discover', async (req, res) => {
+  try {
+    const result = await discoverCompetitorLinks(req.body ?? {});
+    res.json(result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Competitor discovery failed.';
+    res.status(400).json({ error: message });
+  }
+});
+
+app.post('/api/keywords/high-level-audit', async (req, res) => {
+  try {
+    const result = await runHighLevelKeywordAudit(req.body ?? {});
+    res.json(result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'High-level keyword audit failed.';
+    res.status(400).json({ error: message });
+  }
+});
+
+app.post('/api/seo/enrich', async (req, res) => {
+  try {
+    const result = await runOpenSeoEnrichment(req.body ?? {});
+    res.json(result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'SEO intelligence enrichment failed.';
     res.status(400).json({ error: message });
   }
 });
