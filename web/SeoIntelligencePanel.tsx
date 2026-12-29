@@ -1,14 +1,184 @@
-import { CheckCircle2, ExternalLink, Globe, ShieldCheck, TrendingUp, XCircle } from 'lucide-react';
+import { useState } from 'react';
+import {
+  BookOpen,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  ExternalLink,
+  Globe,
+  ShieldCheck,
+  TrendingUp,
+  XCircle,
+} from 'lucide-react';
 import type { TranslationDict } from './i18n';
-import type { SeoEnrichmentResponse } from './types';
+import type {
+  SeoEnrichmentResponse,
+  TechnicalGeoAuditItem,
+  WikidataEntityInfo,
+} from './types';
 
 interface SeoIntelligencePanelProps {
   seoData: SeoEnrichmentResponse;
   t: TranslationDict;
 }
 
+interface RemediationCard {
+  id: string;
+  priority: 'high' | 'medium' | 'quick';
+  title: string;
+  why: string;
+  steps: readonly string[];
+  snippet?: string;
+}
+
+function buildClientGuide(
+  site: TechnicalGeoAuditItem,
+  entity: WikidataEntityInfo | undefined,
+  t: TranslationDict
+): RemediationCard[] {
+  const g = t.seoPanel.guide.items;
+  const brand = site.brand || 'Your Brand';
+  const cleanUrl = (site.url || 'https://yourdomain.com').replace(/\/+$/, '');
+
+  if (!site.reachable) {
+    return [
+      {
+        id: 'unreachable',
+        priority: 'high',
+        title: g.unreachable.title,
+        why: g.unreachable.why,
+        steps: g.unreachable.steps,
+      },
+    ];
+  }
+
+  const cards: RemediationCard[] = [];
+
+  const blockedBots = Object.entries(site.aiBots)
+    .filter(([, status]) => status === 'blocked')
+    .map(([bot]) => bot);
+
+  if (blockedBots.length > 0) {
+    cards.push({
+      id: 'ai-bots',
+      priority: 'high',
+      title: g.aiBots.title,
+      why: g.aiBots.why,
+      steps: g.aiBots.steps,
+      snippet: [
+        'User-agent: GPTBot',
+        'Allow: /',
+        '',
+        'User-agent: OAI-SearchBot',
+        'Allow: /',
+        '',
+        'User-agent: PerplexityBot',
+        'Allow: /',
+        '',
+        'User-agent: ClaudeBot',
+        'Allow: /',
+        '',
+        'User-agent: Google-Extended',
+        'Allow: /',
+      ].join('\n'),
+    });
+  }
+
+  if (site.schemaTypes.length === 0) {
+    cards.push({
+      id: 'schema',
+      priority: 'high',
+      title: g.schema.title,
+      why: g.schema.why,
+      steps: g.schema.steps,
+      snippet: `<script type="application/ld+json">\n${JSON.stringify(
+        {
+          '@context': 'https://schema.org',
+          '@type': 'Organization',
+          name: brand,
+          url: cleanUrl,
+          sameAs: [
+            'https://www.instagram.com/yourhandle',
+            'https://www.linkedin.com/company/yourcompany',
+          ],
+        },
+        null,
+        2
+      )}\n</script>`,
+    });
+  }
+
+  if (!site.hasLlmsTxt) {
+    cards.push({
+      id: 'llms-txt',
+      priority: 'medium',
+      title: g.llmsTxt.title,
+      why: g.llmsTxt.why,
+      steps: g.llmsTxt.steps,
+      snippet: [
+        `# ${brand}`,
+        '',
+        `> Official overview of ${brand}'s core services, plans, and customer resources.`,
+        '',
+        '## Key Pages',
+        `- [Home](${cleanUrl}/)`,
+        `- [Services & Plans](${cleanUrl}/services/)`,
+        `- [Pricing](${cleanUrl}/pricing/)`,
+        `- [About](${cleanUrl}/about/)`,
+      ].join('\n'),
+    });
+  }
+
+  if (!entity?.found) {
+    cards.push({
+      id: 'wikidata',
+      priority: 'medium',
+      title: g.wikidata.title,
+      why: g.wikidata.why,
+      steps: g.wikidata.steps,
+    });
+  }
+
+  if (!site.hasSitemap) {
+    cards.push({
+      id: 'sitemap',
+      priority: 'quick',
+      title: g.sitemap.title,
+      why: g.sitemap.why,
+      steps: g.sitemap.steps,
+      snippet: `Sitemap: ${cleanUrl}/sitemap.xml`,
+    });
+  }
+
+  if (!site.hasMetaDescription || site.h1Count === 0 || !site.hasCanonical) {
+    cards.push({
+      id: 'on-page',
+      priority: 'quick',
+      title: g.onPage.title,
+      why: g.onPage.why,
+      steps: g.onPage.steps,
+      snippet: [
+        `<link rel="canonical" href="${cleanUrl}/" />`,
+        `<meta name="description" content="${brand} — concise summary of your core offering and target audience." />`,
+      ].join('\n'),
+    });
+  }
+
+  return cards;
+}
+
 export function SeoIntelligencePanel({ seoData, t }: SeoIntelligencePanelProps) {
   const { trends, knowledgeGraph, technicalAudit } = seoData;
+  const [guideOpen, setGuideOpen] = useState(true);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const handleCopySnippet = async (id: string, snippet: string) => {
+    await navigator.clipboard.writeText(snippet);
+    setCopiedId(id);
+    window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+  };
 
   return (
     <div className="space-y-6">
@@ -143,10 +313,12 @@ export function SeoIntelligencePanel({ seoData, t }: SeoIntelligencePanelProps) 
               .filter(([, status]) => status === 'blocked')
               .map(([bot]) => bot);
 
+            const guideCards = site.isClient ? buildClientGuide(site, entity, t) : [];
+
             return (
               <div
                 key={site.brand}
-                className={`p-6 ${site.isClient ? 'bg-[#0071E3]/[0.03]' : ''}`}
+                className={`p-6 ${site.isClient ? 'bg-[#0071E3]/[0.025]' : ''}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -246,6 +418,131 @@ export function SeoIntelligencePanel({ seoData, t }: SeoIntelligencePanelProps) 
                   </div>
                 ) : (
                   <p className="mt-3 text-[12px] text-[#86868B]">{t.seoPanel.unreachable}</p>
+                )}
+
+                {/* Actionable Mini Guide for Client's Missing Pieces */}
+                {site.isClient && (
+                  <div className="mt-5 border-t border-black/[0.06] pt-4">
+                    {guideCards.length === 0 ? (
+                      <p className="inline-flex items-center gap-2 rounded-full bg-[#34C759]/12 px-3.5 py-1.5 text-[12px] font-medium text-[#1D7A34]">
+                        <CheckCircle2 className="h-4 w-4" />
+                        {t.seoPanel.guide.allGood}
+                      </p>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setGuideOpen((prev) => !prev)}
+                          className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-semibold text-[#0071E3] shadow-2xs ring-1 ring-black/[0.07] transition hover:bg-[#F5F5F7]"
+                        >
+                          <BookOpen className="h-3.5 w-3.5" />
+                          <span>
+                            {guideOpen
+                              ? t.seoPanel.guide.toggleHide
+                              : t.seoPanel.guide.toggleShow(guideCards.length)}
+                          </span>
+                          {guideOpen ? (
+                            <ChevronUp className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+
+                        {guideOpen && (
+                          <div className="mt-4 space-y-3">
+                            {guideCards.map((card, index) => {
+                              const priorityStyle =
+                                card.priority === 'high'
+                                  ? {
+                                      label: t.seoPanel.guide.priorityHigh,
+                                      cls: 'bg-[#FF3B30]/10 text-[#C81E1E]',
+                                    }
+                                  : card.priority === 'medium'
+                                    ? {
+                                        label: t.seoPanel.guide.priorityMedium,
+                                        cls: 'bg-[#0071E3]/10 text-[#005BB5]',
+                                      }
+                                    : {
+                                        label: t.seoPanel.guide.priorityQuick,
+                                        cls: 'bg-[#FF9F0A]/15 text-[#9A4E00]',
+                                      };
+                              const isCopied = copiedId === card.id;
+                              return (
+                                <div
+                                  key={card.id}
+                                  className="rounded-2xl bg-white p-4 ring-1 ring-black/[0.06]"
+                                >
+                                  <div className="flex flex-wrap items-start justify-between gap-2">
+                                    <div className="flex items-center gap-2.5">
+                                      <span className="tabular-nums flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1D1D1F] text-[11px] font-semibold text-white">
+                                        {index + 1}
+                                      </span>
+                                      <h4 className="text-[14px] font-semibold text-[#1D1D1F]">
+                                        {card.title}
+                                      </h4>
+                                    </div>
+                                    <span
+                                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${priorityStyle.cls}`}
+                                    >
+                                      {priorityStyle.label}
+                                    </span>
+                                  </div>
+
+                                  <p className="mt-2 text-[13px] leading-relaxed text-[#6E6E73]">
+                                    {card.why}
+                                  </p>
+
+                                  <ol className="mt-2.5 space-y-1.5 pl-4 text-[13px] leading-relaxed text-[#1D1D1F] list-decimal">
+                                    {card.steps.map((stepText, stepIdx) => (
+                                      <li key={stepIdx}>{stepText}</li>
+                                    ))}
+                                  </ol>
+
+                                  {card.snippet && (
+                                    <div className="mt-3 overflow-hidden rounded-xl bg-[#F5F5F7] ring-1 ring-black/[0.05]">
+                                      <div className="flex items-center justify-between border-b border-black/[0.05] px-3 py-1.5">
+                                        <span className="text-[11px] font-medium text-[#86868B]">
+                                          {card.id === 'schema'
+                                            ? 'JSON-LD'
+                                            : card.id === 'llms-txt'
+                                              ? '/llms.txt'
+                                              : card.id === 'ai-bots' || card.id === 'sitemap'
+                                                ? '/robots.txt'
+                                                : 'HTML <head>'}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            void handleCopySnippet(card.id, card.snippet!)
+                                          }
+                                          className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#1D1D1F] shadow-2xs ring-1 ring-black/[0.06] transition hover:bg-[#FAFAFC]"
+                                        >
+                                          {isCopied ? (
+                                            <>
+                                              <Check className="h-3 w-3 text-[#248A3D]" />
+                                              {t.seoPanel.guide.copiedSnippet}
+                                            </>
+                                          ) : (
+                                            <>
+                                              <Copy className="h-3 w-3 text-[#6E6E73]" />
+                                              {t.seoPanel.guide.copySnippet}
+                                            </>
+                                          )}
+                                        </button>
+                                      </div>
+                                      <pre className="soft-scroll overflow-x-auto p-3 text-[11px] leading-relaxed text-[#424245]">
+                                        <code>{card.snippet}</code>
+                                      </pre>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
                 )}
               </div>
             );

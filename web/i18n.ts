@@ -275,6 +275,80 @@ export const TRANSLATIONS = {
       llmsPresent: 'llms.txt present',
       noLlms: 'No llms.txt',
       unreachable: 'Website URL not provided or unreachable for live technical inspection.',
+      guide: {
+        toggleShow: (n: number) => `How to fix ${n} missing item${n === 1 ? '' : 's'}`,
+        toggleHide: 'Hide remediation guide',
+        allGood: 'All core technical AI readiness checks passed for your site.',
+        copySnippet: 'Copy snippet',
+        copiedSnippet: 'Copied',
+        priorityHigh: 'High impact',
+        priorityMedium: 'Recommended',
+        priorityQuick: 'Quick win',
+        items: {
+          aiBots: {
+            title: 'Allow AI search crawlers in robots.txt',
+            why: 'Blocking AI user agents prevents generative engines from reading and citing your pages.',
+            steps: [
+              'Open your site’s root /robots.txt file (or SEO plugin settings in WordPress/Webflow/Shopify).',
+              'Add explicit Allow rules for GPTBot, OAI-SearchBot, PerplexityBot, ClaudeBot, and Google-Extended.',
+              'Re-test your live robots.txt URL to confirm no global Disallow: / rule overrides them.',
+            ],
+          },
+          schema: {
+            title: 'Add JSON-LD structured data to your homepage',
+            why: 'Structured schema tells AI engines exactly who you are, what you offer, and how to connect your brand across the web.',
+            steps: [
+              'Paste an Organization or LocalBusiness JSON-LD block into the <head> of your homepage.',
+              'Include your official name, url, logo, description, and sameAs links (LinkedIn, Instagram, Google Business Profile).',
+              'Validate the markup with Google’s Rich Results Test or Schema.org Validator.',
+            ],
+          },
+          llmsTxt: {
+            title: 'Publish an /llms.txt guide at your domain root',
+            why: 'llms.txt gives AI assistants a clean, curated index of your key product, pricing, and FAQ pages.',
+            steps: [
+              'Create a plain Markdown file named llms.txt and upload it to your website root (e.g. https://yourdomain.com/llms.txt).',
+              'Summarize your core services in 2–3 sentences and list links to your most authoritative pages.',
+              'Keep it updated whenever you launch new services, pricing plans, or pillar guides.',
+            ],
+          },
+          wikidata: {
+            title: 'Establish Open Knowledge Graph & entity authority',
+            why: 'AI models rely on Knowledge Graphs like Wikidata to disambiguate brands and verify authoritative facts.',
+            steps: [
+              'Unify your brand name, description, and official URL across Google Business Profile, LinkedIn, Crunchbase, and press bios.',
+              'Reference all official profiles inside your homepage JSON-LD sameAs array.',
+              'Once you have verifiable third-party coverage, create or enrich your Wikidata item with an official website (P856) statement.',
+            ],
+          },
+          sitemap: {
+            title: 'Publish and declare an XML sitemap',
+            why: 'An up-to-date sitemap helps both search engines and AI crawlers discover every core service page reliably.',
+            steps: [
+              'Enable automatic XML sitemaps in your CMS (WordPress /wp-sitemap.xml, Yoast/RankMath, Shopify, or Webflow).',
+              'Remove draft, placeholder, or thank-you pages from the sitemap.',
+              'Add a Sitemap: https://yourdomain.com/sitemap.xml line to your robots.txt file.',
+            ],
+          },
+          onPage: {
+            title: 'Complete core on-page metadata (meta description, H1 & canonical)',
+            why: 'Clear titles, H1 headings, canonical URLs, and meta descriptions give AI answer engines concise summaries to quote.',
+            steps: [
+              'Ensure the homepage has exactly one descriptive <h1> stating your core service and audience.',
+              'Write a clear 130–160 character <meta name="description"> summarizing your offering.',
+              'Include a self-referencing <link rel="canonical"> tag to prevent duplicate URL fragmentation.',
+            ],
+          },
+          unreachable: {
+            title: 'Make your website reachable for automated checks',
+            why: 'If automated crawlers cannot load your site over HTTPS, AI search engines may fail to index your pages.',
+            steps: [
+              'Confirm your website URL is entered correctly in Step 1 and responds over HTTPS (status 200).',
+              'Check Cloudflare or firewall rules so legitimate search/AI bots are not blocked with challenge pages.',
+            ],
+          },
+        },
+      },
     },
     savedAudits: {
       title: 'Saved Audits',
@@ -581,6 +655,81 @@ export const TRANSLATIONS = {
       llmsPresent: 'llms.txt presente',
       noLlms: 'Sin llms.txt',
       unreachable: 'URL no proporcionada o inaccesible para inspección técnica en vivo.',
+      guide: {
+        toggleShow: (n: number) =>
+          `Cómo corregir ${n} elemento${n === 1 ? '' : 's'} faltante${n === 1 ? '' : 's'}`,
+        toggleHide: 'Ocultar guía de corrección',
+        allGood: 'Tu sitio cumple con todas las verificaciones técnicas clave para IA.',
+        copySnippet: 'Copiar plantilla',
+        copiedSnippet: 'Copiado',
+        priorityHigh: 'Alto impacto',
+        priorityMedium: 'Recomendado',
+        priorityQuick: 'Mejora rápida',
+        items: {
+          aiBots: {
+            title: 'Permitir rastreadores de IA en robots.txt',
+            why: 'Bloquear bots de IA impide que los motores generativos lean y citen tus páginas.',
+            steps: [
+              'Abre el archivo /robots.txt en la raíz de tu sitio (o en los ajustes de tu plugin SEO en WordPress/Webflow/Shopify).',
+              'Agrega reglas Allow explícitas para GPTBot, OAI-SearchBot, PerplexityBot, ClaudeBot y Google-Extended.',
+              'Verifica tu robots.txt en vivo para confirmar que ninguna regla Disallow: / global los bloquee.',
+            ],
+          },
+          schema: {
+            title: 'Agregar datos estructurados JSON-LD en la página de inicio',
+            why: 'El marcado estructurado le indica con precisión a la IA quién eres, qué ofreces y cuáles son tus perfiles oficiales.',
+            steps: [
+              'Agrega un bloque JSON-LD de tipo Organization o LocalBusiness dentro del <head> de tu página principal.',
+              'Incluye tu nombre oficial, url, descripción y enlaces sameAs (LinkedIn, Instagram, Perfil de Empresa en Google).',
+              'Valida el código usando el Validador de Schema.org o la Prueba de Resultados Enriquecidos de Google.',
+            ],
+          },
+          llmsTxt: {
+            title: 'Publicar un archivo /llms.txt en la raíz del dominio',
+            why: 'llms.txt ofrece a los asistentes de IA un índice limpio y curado de tus páginas clave de servicios, precios y preguntas frecuentes.',
+            steps: [
+              'Crea un archivo Markdown simple llamado llms.txt y súbelo a la raíz de tu sitio (ej. https://tudominio.com/llms.txt).',
+              'Resume tus servicios principales en 2 o 3 frases y enlaza tus páginas más importantes.',
+              'Actualízalo cada vez que lances nuevos planes, servicios o guías principales.',
+            ],
+          },
+          wikidata: {
+            title: 'Construir autoridad de entidad en el Grafo de Conocimiento',
+            why: 'Los modelos de IA se apoyan en grafos como Wikidata para reconocer tu marca y verificar hechos oficiales.',
+            steps: [
+              'Unifica exactamente el nombre, la descripción y la URL oficial en Google Business Profile, LinkedIn, redes y directorios.',
+              'Declara todos tus perfiles oficiales dentro del campo sameAs de tu JSON-LD principal.',
+              'Con referencias públicas verificables (prensa o directorios), crea o enlaza una entrada en Wikidata con la propiedad de sitio oficial (P856).',
+            ],
+          },
+          sitemap: {
+            title: 'Publicar y declarar un sitemap XML',
+            why: 'Un sitemap actualizado permite que buscadores y rastreadores de IA descubran todas tus páginas de servicio sin omitir secciones.',
+            steps: [
+              'Activa el sitemap XML automático en tu CMS (WordPress /wp-sitemap.xml, Yoast/RankMath, Shopify o Webflow).',
+              'Excluye páginas en construcción, borradores o páginas de confirmación de pago.',
+              'Añade la línea Sitemap: https://tudominio.com/sitemap.xml dentro de tu archivo robots.txt.',
+            ],
+          },
+          onPage: {
+            title: 'Completar metadatos base (meta descripción, H1 y canonical)',
+            why: 'Un encabezado H1 claro, meta descripción y URL canónica ayudan a los motores de IA a resumir y citar tu sitio correctamente.',
+            steps: [
+              'Asegúrate de tener un único <h1> claro en el inicio describiendo tu servicio principal y público.',
+              'Redacta una <meta name="description"> de 130 a 160 caracteres con tu propuesta de valor.',
+              'Incluye la etiqueta <link rel="canonical"> apuntando a la URL principal para evitar contenido duplicado.',
+            ],
+          },
+          unreachable: {
+            title: 'Habilitar el acceso público HTTPS para rastreadores',
+            why: 'Si los rastreadores automáticos no pueden cargar tu sitio por HTTPS, los motores de IA tampoco podrán indexarlo.',
+            steps: [
+              'Verifica que la URL oficial ingresada en el Paso 1 sea correcta y responda con HTTPS (código 200).',
+              'Revisa Cloudflare o tu firewall para no bloquear bots legítimos con pantallas de desafío.',
+            ],
+          },
+        },
+      },
     },
     savedAudits: {
       title: 'Auditorías Guardadas',
