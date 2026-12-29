@@ -38,6 +38,7 @@ import {
 } from './firebase';
 import { formatReportAsJson, formatReportAsMarkdown, triggerFileDownload } from './exporters';
 import { TRANSLATIONS, UI_LANGUAGES, type UiLanguage } from './i18n';
+import { localizeConsultantInsights, localizeConsultantSwot } from './localizeReport';
 import { SeoIntelligencePanel } from './SeoIntelligencePanel';
 import { ClientCrmMasterSuite } from './ClientCrmMasterSuite';
 import { TransitionScreen, type TransitionStageConfig } from './TransitionScreen';
@@ -1185,7 +1186,7 @@ export default function App() {
                         {t.report.keyTakeaways}
                       </h2>
                       <ul className="space-y-2.5 text-[14px] leading-relaxed text-[#424245]">
-                        {report.keyInsights.map((insight, idx) => (
+                        {localizeConsultantInsights(report, uiLang).map((insight, idx) => (
                           <li key={idx} className="flex items-start gap-3">
                             <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3]" />
                             <span>{insight}</span>
@@ -1374,7 +1375,9 @@ export default function App() {
                               </div>
                             </button>
 
-                            {isExpanded && (
+                            {isExpanded && (() => {
+                              const localized = localizeConsultantSwot(kp, report.clientBrand, uiLang);
+                              return (
                               <div className="border-t border-black/[0.05] bg-[#FAFAFC] px-6 py-5">
                                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                                   <div className="space-y-3">
@@ -1383,7 +1386,7 @@ export default function App() {
                                         {t.report.whyScored}
                                       </p>
                                       <p className="mt-1 text-[13px] leading-relaxed text-[#424245]">
-                                        {kp.rationale}
+                                        {localized.rationale}
                                       </p>
                                     </div>
                                     <div>
@@ -1391,7 +1394,7 @@ export default function App() {
                                         {t.report.recommendedStep}
                                       </p>
                                       <p className="mt-1 text-[13px] leading-relaxed text-[#1D1D1F]">
-                                        {kp.recommendedAction}
+                                        {localized.recommendedAction}
                                       </p>
                                     </div>
                                   </div>
@@ -1430,7 +1433,8 @@ export default function App() {
                                   </div>
                                 </div>
                               </div>
-                            )}
+                              );
+                            })()}
                           </div>
                         );
                       })}
