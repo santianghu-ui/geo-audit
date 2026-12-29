@@ -1,72 +1,54 @@
 rules_version = '2';
 
-// Assumed Data Model:
-//   Collection workspaces (ID: auto-generated) -> Consultant studio workspaces (unchanged)
-//   Collection audits (ID: auto-generated) -> Consultant studio audits (unchanged)
+// Assumed Data Model & Admin Master Suite Access:
+//   Admin identity: verified Google account santianghu@gmail.com (owner of Consultant Studio & CRM)
+//   Collection workspaces (ID: auto-generated) -> Consultant studio workspaces (owner CRUD)
+//   Collection audits (ID: auto-generated) -> Consultant studio audits (owner CRUD, immutable snapshots)
 //   Collection clientProfiles (ID: Firebase Auth UID) ->
-//     ownerId: string (required, immutable, == userId, <= 128),
-//     planTier: string (required, 'starter_free' | 'growth' | 'pro'),
-//     billingCycle: string (required, 'monthly' | 'annual'),
-//     creditsBalance: int (required, 0..10000),
-//     totalAuditsRun: int (required, 0..10000),
-//     brandName: string (optional, <= 100),
-//     websiteUrl: string (optional, <= 300),
-//     marketGeo: string (optional, <= 8),
-//     language: string (required, 'en' | 'es'),
-//     checklistState: map (required, <= 80 keys),
-//     createdAt: string (required, immutable, 1..64),
-//     updatedAt: string (required, 1..64)
-//   Collection clientAudits (ID: auto-generated) ->
-//     ownerId: string (required, immutable, <= 128),
-//     title: string (required, 1..160),
-//     clientBrand: string (required, immutable, 1..100),
-//     websiteUrl: string (optional, immutable, <= 300),
-//     marketGeo: string (optional, immutable, <= 8),
-//     language: string (required, immutable, 'en' | 'es'),
-//     competitors: list (required, immutable, 1..10),
-//     enginesProbed: list (required, immutable, 1..4),
-//     totalKeywords: int (required, immutable, 1..100),
-//     seed: int (required, immutable),
-//     creditsSpent: int (required, immutable, 0..10),
-//     planAtRun: string (required, immutable, 'starter_free' | 'growth' | 'pro'),
-//     notes: string (optional, <= 2000),
-//     swotSummary: map (required, immutable),
-//     seoSummary: map (optional, immutable),
-//     authorityScores: list (required, immutable, 1..11),
-//     keywordPositions: list (required, immutable, 1..100),
-//     keyInsights: list (required, immutable, <= 10),
-//     schemaVersion: string (required, immutable, 1..24),
-//     generatedAt: string (required, immutable, 1..64),
-//     updatedAt: string (required, 1..64)
-//   Collection creditTransactions (ID: auto-generated, append-only) ->
-//     ownerId: string (required, immutable, <= 128),
-//     type: string (required, 'welcome_bonus' | 'plan_upgrade' | 'credit_pack' | 'audit_run' | 'reaudit_run'),
-//     delta: int (required, -50..5000),
-//     balanceAfter: int (required, 0..10000),
-//     label: string (required, 1..160),
-//     createdAt: string (required, immutable, 1..64)
-//   Collection consultingInquiries (ID: auto-generated, append-only) ->
-//     ownerId: string (required, immutable, <= 128),
-//     brandName: string (required, 1..100),
-//     websiteUrl: string (optional, <= 300),
-//     contactEmail: string (required, 3..160),
-//     focusAreas: list (required, 1..8),
-//     notes: string (optional, <= 1500),
-//     status: string (required, 'submitted'),
-//     createdAt: string (required, immutable, 1..64)
+//     ownerId, email, displayName, planTier, billingCycle, creditsBalance, totalAuditsRun,
+//     brandName, websiteUrl, marketGeo, language, checklistState, businessContext,
+//     lastAuditScore, lastTechnicalScore, lastAuditAt, lastError, overrideStatus, adminNotes,
+//     createdAt, updatedAt
+//   Collection clientAudits (ID: auto-generated) -> Client Hub saved audits
+//   Collection creditTransactions (ID: auto-generated) -> Append-only credit ledger (client + admin_adjustment)
+//   Collection consultingInquiries (ID: auto-generated) -> Done-For-You consulting leads from Client Hub
 //
 // Access Matrix:
-//   workspaces/{workspaceId} -> Owner CRUD (unchanged)
-//   audits/{auditId} -> Owner CRUD with immutable snapshot fields (unchanged)
-//   clientProfiles/{userId} -> Self-owner (userId == auth.uid) get/create/update; no list/delete
-//   clientAudits/{auditId} -> Owner get/list/create/delete; update restricted to notes, title, updatedAt
-//   creditTransactions/{txId} -> Owner get/list/create; update/delete denied (immutable ledger)
-//   consultingInquiries/{inquiryId} -> Owner get/list/create; update/delete denied
+//   workspaces/{workspaceId} -> Owner CRUD
+//   audits/{auditId} -> Owner CRUD with immutable snapshot fields
+//   clientProfiles/{userId} ->
+//     get: self-owner OR admin
+//     list: admin ONLY (powers Client CRM directory)
+//     create: self-owner with starter defaults (starter_free, monthly, 3 credits, 0 audits)
+//     update: self-owner (bounded sandbox credits/audits, cannot modify adminNotes) OR admin (Master Suite full override)
+//     delete: denied
+//   clientAudits/{auditId} ->
+//     get, list: doc owner OR admin
+//     create: doc owner
+//     update: doc owner (notes/title/updatedAt) OR admin (notes/title/updatedAt)
+//     delete: doc owner OR admin
+//   creditTransactions/{txId} ->
+//     get, list: doc owner OR admin
+//     create: doc owner (strict allowlist deltas) OR admin (admin_adjustment up to +/-10000)
+//     update, delete: denied (immutable ledger)
+//   consultingInquiries/{inquiryId} ->
+//     get, list: doc owner OR admin
+//     create: doc owner (status == 'submitted')
+//     update: admin ONLY (pipeline status transitions)
+//     delete: denied
 
 service cloud.firestore {
   match /databases/{database}/documents {
     function isAuthenticated() {
       return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && 'email_verified' in request.auth.token
+        && 'email' in request.auth.token
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'santianghu@gmail.com';
     }
 
     function isDocOwner() {
@@ -119,6 +101,22 @@ service cloud.firestore {
         && (!('hasSitemap' in summary) || summary.hasSitemap is bool)
         && (!('wikidataFound' in summary) || summary.wikidataFound is bool)
         && (!('reachable' in summary) || summary.reachable is bool);
+    }
+
+    function isValidBusinessContext(ctx) {
+      return ctx is map
+        && ctx.keys().hasOnly([
+          'productsServices',
+          'targetAudience',
+          'geography',
+          'differentiator',
+          'businessGoals'
+        ])
+        && (!('productsServices' in ctx) || (ctx.productsServices is string && ctx.productsServices.size() <= 600))
+        && (!('targetAudience' in ctx) || (ctx.targetAudience is string && ctx.targetAudience.size() <= 600))
+        && (!('geography' in ctx) || (ctx.geography is string && ctx.geography.size() <= 300))
+        && (!('differentiator' in ctx) || (ctx.differentiator is string && ctx.differentiator.size() <= 600))
+        && (!('businessGoals' in ctx) || (ctx.businessGoals is string && ctx.businessGoals.size() <= 600));
     }
 
     function isValidWorkspace(data) {
@@ -235,6 +233,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'ownerId',
+          'email',
+          'displayName',
           'planTier',
           'billingCycle',
           'creditsBalance',
@@ -244,10 +244,19 @@ service cloud.firestore {
           'marketGeo',
           'language',
           'checklistState',
+          'businessContext',
+          'lastAuditScore',
+          'lastTechnicalScore',
+          'lastAuditAt',
+          'lastError',
+          'overrideStatus',
+          'adminNotes',
           'createdAt',
           'updatedAt'
         ])
         && isNonEmptyString(data.ownerId, 128)
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
         && isValidPlanTier(data.planTier)
         && data.billingCycle in ['monthly', 'annual']
         && data.creditsBalance is int && data.creditsBalance >= 0 && data.creditsBalance <= 10000
@@ -257,6 +266,13 @@ service cloud.firestore {
         && (!('marketGeo' in data) || (data.marketGeo is string && data.marketGeo.size() <= 8))
         && isValidLanguage(data.language)
         && data.checklistState is map && data.checklistState.keys().size() <= 80
+        && (!('businessContext' in data) || isValidBusinessContext(data.businessContext))
+        && (!('lastAuditScore' in data) || (data.lastAuditScore is number && data.lastAuditScore >= 0 && data.lastAuditScore <= 100))
+        && (!('lastTechnicalScore' in data) || (data.lastTechnicalScore is int && data.lastTechnicalScore >= 0 && data.lastTechnicalScore <= 100))
+        && (!('lastAuditAt' in data) || (data.lastAuditAt is string && data.lastAuditAt.size() <= 64))
+        && (!('lastError' in data) || (data.lastError is string && data.lastError.size() <= 400))
+        && (!('overrideStatus' in data) || data.overrideStatus in ['normal', 'error_flagged', 'override_cleared'])
+        && (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 2000))
         && isNonEmptyString(data.createdAt, 64)
         && isNonEmptyString(data.updatedAt, 64);
     }
@@ -327,7 +343,7 @@ service cloud.firestore {
         && isNonEmptyString(data.updatedAt, 64);
     }
 
-    function isValidCreditTransaction(data) {
+    function isValidCreditTransactionBase(data) {
       return data.keys().hasAll([
           'ownerId',
           'type',
@@ -345,8 +361,7 @@ service cloud.firestore {
           'createdAt'
         ])
         && isNonEmptyString(data.ownerId, 128)
-        && data.type in ['welcome_bonus', 'plan_upgrade', 'credit_pack', 'audit_run', 'reaudit_run']
-        && data.delta is int && data.delta in [-2, -1, 3, 5, 10, 15, 40]
+        && data.delta is int
         && data.balanceAfter is int && data.balanceAfter >= 0 && data.balanceAfter <= 10000
         && isNonEmptyString(data.label, 160)
         && isNonEmptyString(data.createdAt, 64);
@@ -380,7 +395,7 @@ service cloud.firestore {
         && data.contactEmail.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
         && data.focusAreas is list && data.focusAreas.size() >= 1 && data.focusAreas.size() <= 8
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1500))
-        && data.status == 'submitted'
+        && data.status in ['submitted', 'contacted', 'in_progress', 'closed']
         && isNonEmptyString(data.createdAt, 64);
     }
 
@@ -423,8 +438,8 @@ service cloud.firestore {
     }
 
     match /clientProfiles/{userId} {
-      allow get: if isAuthenticated() && userId == request.auth.uid;
-      allow list: if false;
+      allow get: if (isAuthenticated() && userId == request.auth.uid) || isAdmin();
+      allow list: if isAdmin();
       allow create: if isAuthenticated()
         && userId == request.auth.uid
         && request.resource.data.ownerId == request.auth.uid
@@ -432,24 +447,31 @@ service cloud.firestore {
         && request.resource.data.billingCycle == 'monthly'
         && request.resource.data.creditsBalance == 3
         && request.resource.data.totalAuditsRun == 0
+        && !('adminNotes' in request.resource.data)
         && isValidClientProfile(request.resource.data);
-      allow update: if isAuthenticated()
-        && userId == request.auth.uid
-        && resource.data.ownerId == request.auth.uid
-        && isValidClientProfile(request.resource.data)
-        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
-        && request.resource.data.totalAuditsRun >= resource.data.totalAuditsRun
-        && request.resource.data.totalAuditsRun <= resource.data.totalAuditsRun + 1
-        && request.resource.data.creditsBalance <= resource.data.creditsBalance + 40;
+      allow update: if (
+          isAuthenticated()
+          && userId == request.auth.uid
+          && resource.data.ownerId == request.auth.uid
+          && isValidClientProfile(request.resource.data)
+          && areImmutableFieldsUnchanged(['ownerId', 'createdAt', 'adminNotes'])
+          && request.resource.data.totalAuditsRun >= resource.data.totalAuditsRun
+          && request.resource.data.totalAuditsRun <= resource.data.totalAuditsRun + 1
+          && request.resource.data.creditsBalance <= resource.data.creditsBalance + 40
+        ) || (
+          isAdmin()
+          && isValidClientProfile(request.resource.data)
+          && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        );
       allow delete: if false;
     }
 
     match /clientAudits/{auditId} {
-      allow get, list: if isDocOwner();
+      allow get, list: if isDocOwner() || isAdmin();
       allow create: if isAuthenticated()
         && request.resource.data.ownerId == request.auth.uid
         && isValidClientAudit(request.resource.data);
-      allow update: if isDocOwner()
+      allow update: if (isDocOwner() || isAdmin())
         && isValidClientAudit(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notes', 'title', 'updatedAt'])
         && areImmutableFieldsUnchanged([
@@ -472,23 +494,37 @@ service cloud.firestore {
           'schemaVersion',
           'generatedAt'
         ]);
-      allow delete: if isDocOwner();
+      allow delete: if isDocOwner() || isAdmin();
     }
 
     match /creditTransactions/{txId} {
-      allow get, list: if isDocOwner();
-      allow create: if isAuthenticated()
-        && request.resource.data.ownerId == request.auth.uid
-        && isValidCreditTransaction(request.resource.data);
+      allow get, list: if isDocOwner() || isAdmin();
+      allow create: if (
+          isAuthenticated()
+          && request.resource.data.ownerId == request.auth.uid
+          && isValidCreditTransactionBase(request.resource.data)
+          && request.resource.data.type in ['welcome_bonus', 'plan_upgrade', 'credit_pack', 'audit_run', 'reaudit_run']
+          && request.resource.data.delta in [-2, -1, 3, 5, 10, 15, 40]
+        ) || (
+          isAdmin()
+          && isValidCreditTransactionBase(request.resource.data)
+          && request.resource.data.type == 'admin_adjustment'
+          && request.resource.data.delta >= -10000 && request.resource.data.delta <= 10000
+        );
       allow update, delete: if false;
     }
 
     match /consultingInquiries/{inquiryId} {
-      allow get, list: if isDocOwner();
+      allow get, list: if isDocOwner() || isAdmin();
       allow create: if isAuthenticated()
         && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.status == 'submitted'
         && isValidConsultingInquiry(request.resource.data);
-      allow update, delete: if false;
+      allow update: if isAdmin()
+        && isValidConsultingInquiry(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && areImmutableFieldsUnchanged(['ownerId', 'brandName', 'websiteUrl', 'contactEmail', 'focusAreas', 'notes', 'createdAt']);
+      allow delete: if false;
     }
 
     match /{document=**} {

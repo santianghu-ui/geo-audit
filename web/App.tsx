@@ -39,6 +39,7 @@ import {
 import { formatReportAsJson, formatReportAsMarkdown, triggerFileDownload } from './exporters';
 import { TRANSLATIONS, UI_LANGUAGES, type UiLanguage } from './i18n';
 import { SeoIntelligencePanel } from './SeoIntelligencePanel';
+import { ClientCrmMasterSuite } from './ClientCrmMasterSuite';
 import { TransitionScreen, type TransitionStageConfig } from './TransitionScreen';
 import {
   Step1Client,
@@ -138,7 +139,7 @@ function parseCsvKeywords(csvText: string): KeywordInput[] {
   return parsed.slice(0, 100);
 }
 
-type ActiveTab = 'wizard' | 'audits' | 'workspaces';
+type ActiveTab = 'wizard' | 'audits' | 'workspaces' | 'crm';
 
 export default function App() {
   const [uiLang, setUiLang] = useState<UiLanguage>('en');
@@ -838,6 +839,11 @@ export default function App() {
                 { id: 'wizard', label: t.nav.wizard, count: 0 },
                 { id: 'audits', label: t.nav.audits, count: savedAudits.length },
                 { id: 'workspaces', label: t.nav.workspaces, count: savedWorkspaces.length },
+                {
+                  id: 'crm',
+                  label: uiLang === 'es' ? 'CRM & Master' : 'Client CRM',
+                  count: 0,
+                },
               ] as const
             ).map((tab) => {
               const active = activeTab === tab.id;
@@ -1643,6 +1649,16 @@ export default function App() {
               </div>
             )}
           </div>
+        )}
+
+        {/* ==================== CLIENT CRM & MASTER SUITE TAB ==================== */}
+        {activeTab === 'crm' && (
+          <ClientCrmMasterSuite
+            uiLang={uiLang}
+            userEmail={user?.email}
+            isSignedIn={Boolean(user)}
+            onSignIn={() => void handleSignInClick()}
+          />
         )}
       </main>
     </div>
