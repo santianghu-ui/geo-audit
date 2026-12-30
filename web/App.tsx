@@ -180,6 +180,8 @@ export default function App() {
     geography: 'Bogotá, Colombia',
     differentiators: '',
     primaryGoal: TRANSLATIONS.en.step3.goals[0],
+    industryVertical: '',
+    customerQuestions: '',
   });
   const [selectedEngines, setSelectedEngines] = useState<LLMEngine[]>([
     'chatgpt',
@@ -216,7 +218,7 @@ export default function App() {
 
   const suggestedCategories = useMemo(() => {
     const set = new Set<string>();
-    const combined = `${clientBrand} ${websiteUrl} ${businessContext.productsServices} ${businessContext.differentiators}`.toLowerCase();
+    const combined = `${clientBrand} ${websiteUrl} ${businessContext.productsServices} ${businessContext.differentiators} ${businessContext.industryVertical || ''}`.toLowerCase();
     for (const part of businessContext.productsServices.split(/[,;\n·]+/)) {
       const cleaned = part.trim();
       if (cleaned.length >= 3 && cleaned.length <= 36) set.add(cleaned);
@@ -239,7 +241,7 @@ export default function App() {
       ).forEach((c) => set.add(c));
     }
     return [...set].slice(0, 6);
-  }, [clientBrand, websiteUrl, businessContext.productsServices, businessContext.differentiators, uiLang]);
+  }, [clientBrand, websiteUrl, businessContext.productsServices, businessContext.differentiators, businessContext.industryVertical, uiLang]);
 
   const handleUiLanguageChange = (nextLang: UiLanguage) => {
     const prevGoals = TRANSLATIONS[uiLang].step3.goals as readonly string[];
@@ -385,6 +387,12 @@ export default function App() {
       differentiators:
         'Espacios seguros diseñados para crianza respetuosa y salones privados de cumpleaños',
       primaryGoal: t.step3.goals[0],
+      industryVertical:
+        uiLang === 'es'
+          ? 'Entretenimiento Familiar y Parques Infantiles'
+          : 'Family Entertainment & Indoor Playgrounds',
+      customerQuestions:
+        'mejores parques infantiles en Bogotá, dónde celebrar cumpleaños infantiles en Bogotá, talleres de estimulación temprana para niños',
     });
     setStatusMessage(t.messages.sampleLoaded);
   };
@@ -493,14 +501,30 @@ export default function App() {
   const handleGenerateFinalReport = async () => {
     const approvedKeywords: KeywordInput[] = candidates
       .filter((c) => selectedKeywords.has(c.keyword))
-      .map(({ keyword, intent, monthlySearchVolume, topicCluster, sourceUrl, onSite, isGap }) => ({
-        keyword,
-        intent,
-        monthlySearchVolume,
-        topicCluster,
-        sourceUrl: sourceUrl ?? null,
-        onSite: onSite !== false && !isGap,
-      }));
+      .map(
+        ({
+          keyword,
+          intent,
+          monthlySearchVolume,
+          topicCluster,
+          sourceUrl,
+          matchedPageUrl,
+          keywordGroup,
+          coveredOnSite,
+          onSite,
+          isGap,
+        }) => ({
+          keyword,
+          intent,
+          monthlySearchVolume,
+          topicCluster,
+          sourceUrl: matchedPageUrl || sourceUrl || null,
+          onSite:
+            keywordGroup === 'industry_recommended'
+              ? Boolean(coveredOnSite)
+              : onSite !== false && !isGap,
+        })
+      );
 
     if (!approvedKeywords.length) {
       setErrorMessage(t.messages.selectKeywordError);
@@ -564,11 +588,21 @@ export default function App() {
         seoPayload = (await seoRes.json()) as SeoEnrichmentResponse;
       }
 
+      const rawAlignment =
+        highLevelAudit?.gapAnalysis?.alignmentScore ??
+        highLevelAudit?.industrySnapshot?.alignmentScore;
       const finalSnapshot: IndustrySnapshot | undefined = highLevelAudit?.industrySnapshot
         ? {
             ...highLevelAudit.industrySnapshot,
-            siteKeywordCount: approvedKeywords.filter((k) => k.onSite !== false).length,
-            gapKeywordCount: approvedKeywords.filter((k) => k.onSite === false).length,
+            siteKeywordCount: highLevelAudit.gapAnalysis
+              ? highLevelAudit.gapAnalysis.coveredOnSiteCount
+              : approvedKeywords.filter((k) => k.onSite !== false).length,
+            gapKeywordCount: highLevelAudit.gapAnalysis
+              ? highLevelAudit.gapAnalysis.missingFromSiteCount
+              : approvedKeywords.filter((k) => k.onSite === false).length,
+            ...(typeof rawAlignment === 'number'
+              ? { alignmentScore: Math.min(100, Math.max(0, Math.round(rawAlignment))) }
+              : {}),
           }
         : undefined;
 
@@ -610,6 +644,11 @@ export default function App() {
       .filter((item) => !existing.has(item.keyword.toLowerCase()))
       .map((item) => ({
         ...item,
+        keywordGroup: 'industry_recommended' as const,
+        coveredOnSite: false,
+        matchedPageUrl: null,
+        onSite: false,
+        isGap: true,
         relevanceScore: 90,
         occurrences: 1,
         sources: [`csv:${file.name}`],
@@ -617,7 +656,8 @@ export default function App() {
         sourceType: 'client_asset',
         validationCategory: 'core_service',
         recommendedKeep: true,
-        validationReason: t.step4.tabs.core_service.helper,
+        validationReason: t.step4.part4ABanner,
+        bucketReason: t.step4.part4ABanner,
       }));
     setCandidates((prev) => [...additions, ...prev]);
     setSelectedKeywords((prev) => new Set([...prev, ...additions.map((a) => a.keyword)]));
@@ -697,6 +737,14 @@ export default function App() {
               0,
               Math.min(200, Math.round(Number(report.industrySnapshot.gapKeywordCount || 0)))
             ),
+            ...(typeof report.industrySnapshot.alignmentScore === 'number'
+              ? {
+                  alignmentScore: Math.max(
+                    0,
+                    Math.min(100, Math.round(Number(report.industrySnapshot.alignmentScore)))
+                  ),
+                }
+              : {}),
           }
         : undefined;
 
@@ -1407,9 +1455,26 @@ export default function App() {
                         </div>
 
                         <div className="rounded-2xl bg-[#FAFAFC] p-4 ring-1 ring-black/[0.05]">
-                          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#86868B]">
-                            {t.report.industryPanel.coverageLabel}
-                          </p>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#86868B]">
+                              {t.report.industryPanel.coverageLabel}
+                            </p>
+                            {typeof report.industrySnapshot.alignmentScore === 'number' && (
+                              <span
+                                className={`tabular-nums rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                  report.industrySnapshot.alignmentScore >= 65
+                                    ? 'bg-[#34C759]/14 text-[#1D7A34]'
+                                    : report.industrySnapshot.alignmentScore >= 35
+                                      ? 'bg-[#FF9F0A]/15 text-[#9A4E00]'
+                                      : 'bg-[#FF3B30]/12 text-[#C81E1E]'
+                                }`}
+                              >
+                                {t.report.industryPanel.alignmentBadge(
+                                  Math.round(report.industrySnapshot.alignmentScore)
+                                )}
+                              </span>
+                            )}
+                          </div>
                           <div className="mt-2 grid grid-cols-2 gap-2.5">
                             <div className="rounded-xl bg-white p-2.5 ring-1 ring-black/[0.05]">
                               <p className="tabular-nums text-[18px] font-semibold text-[#1D7A34]">

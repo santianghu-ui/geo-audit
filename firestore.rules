@@ -111,14 +111,16 @@ service cloud.firestore {
           'topCrawledPages',
           'flaggedAnomalies',
           'siteKeywordCount',
-          'gapKeywordCount'
+          'gapKeywordCount',
+          'alignmentScore'
         ])
         && (!('primaryIndustry' in snap) || (snap.primaryIndustry is string && snap.primaryIndustry.size() <= 160))
         && (!('subCategories' in snap) || (snap.subCategories is list && snap.subCategories.size() <= 8))
         && (!('topCrawledPages' in snap) || (snap.topCrawledPages is list && snap.topCrawledPages.size() <= 15))
         && (!('flaggedAnomalies' in snap) || (snap.flaggedAnomalies is list && snap.flaggedAnomalies.size() <= 15))
         && (!('siteKeywordCount' in snap) || (snap.siteKeywordCount is int && snap.siteKeywordCount >= 0 && snap.siteKeywordCount <= 200))
-        && (!('gapKeywordCount' in snap) || (snap.gapKeywordCount is int && snap.gapKeywordCount >= 0 && snap.gapKeywordCount <= 200));
+        && (!('gapKeywordCount' in snap) || (snap.gapKeywordCount is int && snap.gapKeywordCount >= 0 && snap.gapKeywordCount <= 200))
+        && (!('alignmentScore' in snap) || (snap.alignmentScore is int && snap.alignmentScore >= 0 && snap.alignmentScore <= 100));
     }
 
     function isValidBusinessContext(ctx) {
@@ -128,13 +130,17 @@ service cloud.firestore {
           'targetAudience',
           'geography',
           'differentiator',
-          'businessGoals'
+          'businessGoals',
+          'industryVertical',
+          'customerQuestions'
         ])
         && (!('productsServices' in ctx) || (ctx.productsServices is string && ctx.productsServices.size() <= 600))
         && (!('targetAudience' in ctx) || (ctx.targetAudience is string && ctx.targetAudience.size() <= 600))
         && (!('geography' in ctx) || (ctx.geography is string && ctx.geography.size() <= 300))
         && (!('differentiator' in ctx) || (ctx.differentiator is string && ctx.differentiator.size() <= 600))
-        && (!('businessGoals' in ctx) || (ctx.businessGoals is string && ctx.businessGoals.size() <= 600));
+        && (!('businessGoals' in ctx) || (ctx.businessGoals is string && ctx.businessGoals.size() <= 600))
+        && (!('industryVertical' in ctx) || (ctx.industryVertical is string && ctx.industryVertical.size() <= 240))
+        && (!('customerQuestions' in ctx) || (ctx.customerQuestions is string && ctx.customerQuestions.size() <= 600));
     }
 
     function isValidWorkspace(data) {

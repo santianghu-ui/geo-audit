@@ -88,6 +88,17 @@ export interface FlaggedPageAnomaly {
   loremHits?: number;
 }
 
+export type KeywordGroup = 'industry_recommended' | 'site_extracted';
+
+export interface GapAnalysisSummary {
+  alignmentScore: number;
+  totalIndustryKeywords: number;
+  coveredOnSiteCount: number;
+  missingFromSiteCount: number;
+  siteExtractedCount: number;
+  siteNoiseCount: number;
+}
+
 export interface IndustrySnapshot {
   primaryIndustry: string;
   subCategories: string[];
@@ -95,6 +106,7 @@ export interface IndustrySnapshot {
   flaggedAnomalies: FlaggedPageAnomaly[];
   siteKeywordCount: number;
   gapKeywordCount: number;
+  alignmentScore?: number;
 }
 
 export interface AuditReportData {
@@ -161,9 +173,15 @@ export interface BusinessContext {
   geography: string;
   differentiators: string;
   primaryGoal: string;
+  industryVertical?: string;
+  customerQuestions?: string;
 }
 
 export interface AuditedKeyword extends KeywordInput {
+  keywordGroup?: KeywordGroup;
+  coveredOnSite?: boolean;
+  matchedPageUrl?: string | null;
+  alignedWithIndustry?: boolean;
   relevanceScore: number;
   occurrences: number;
   sources: string[];
@@ -183,6 +201,7 @@ export interface HighLevelAuditResponse {
   crawledPages: CrawledPage[];
   flaggedAnomalies?: FlaggedPageAnomaly[];
   industrySnapshot?: IndustrySnapshot;
+  gapAnalysis?: GapAnalysisSummary;
   discoveredLinksCount: number;
   sitemapUrlsCount: number;
   analyzedAssets: string[];
@@ -193,6 +212,11 @@ export interface HighLevelAuditResponse {
     offTopic: number;
     onSiteCount?: number;
     gapCount?: number;
+    industryRecommended?: number;
+    industryCoveredOnSite?: number;
+    industryMissingFromSite?: number;
+    siteExtracted?: number;
+    alignmentScore?: number;
   };
   keywords: AuditedKeyword[];
 }

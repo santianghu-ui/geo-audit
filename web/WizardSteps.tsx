@@ -823,6 +823,33 @@ export function Step3Business({
           </div>
         </div>
 
+        <div>
+          <label className="mb-1.5 block text-[13px] font-medium text-[#1D1D1F]">
+            {t.step3.q6}
+          </label>
+          <input
+            type="text"
+            value={businessContext.industryVertical ?? ''}
+            onChange={(e) => updateField('industryVertical', e.target.value)}
+            placeholder={t.step3.q6Placeholder}
+            className="apple-input px-3.5 py-2.5 text-[14px]"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-[13px] font-medium text-[#1D1D1F]">
+            {t.step3.q7}
+          </label>
+          <textarea
+            rows={2}
+            value={businessContext.customerQuestions ?? ''}
+            onChange={(e) => updateField('customerQuestions', e.target.value)}
+            placeholder={t.step3.q7Placeholder}
+            className="apple-input p-3.5 text-[14px]"
+          />
+          <p className="mt-1.5 text-[12px] text-[#6E6E73]">{t.step3.q7Hint}</p>
+        </div>
+
         <div className="border-t border-black/[0.06] pt-4">
           <span className="mb-2 block text-[12px] font-medium text-[#6E6E73]">
             {t.step3.enginesLabel}
@@ -871,7 +898,7 @@ export function Step3Business({
   );
 }
 
-/* ============= STEP 4: HIGH-LEVEL KEYWORD AUDIT & VALIDATION ============= */
+/* ============= STEP 4: TWO-PART KEYWORD VALIDATION (4A INDUSTRY -> 4B WEBSITE GAP) ============= */
 
 interface Step4ValidateProps {
   t: TranslationDict;
@@ -896,8 +923,9 @@ export function Step4ValidateKeywords({
   onBack,
   onGenerateFinalReport,
 }: Step4ValidateProps) {
+  const [subStep, setSubStep] = useState<'industry' | 'website'>('industry');
+  const [industryFilter, setIndustryFilter] = useState<'all' | 'covered' | 'missing'>('all');
   const [bucketTab, setBucketTab] = useState<ValidationCategory | 'all'>('core_service');
-  const [originFilter, setOriginFilter] = useState<'all' | 'on_site' | 'gaps'>('all');
   const [searchFilter, setSearchFilter] = useState('');
   const [showPages, setShowPages] = useState(false);
   const [newKw, setNewKw] = useState('');
@@ -911,35 +939,60 @@ export function Step4ValidateKeywords({
     'all',
   ];
 
-  const onSiteCount = candidates.filter((c) => c.onSite !== false && !c.isGap).length;
-  const gapCount = candidates.filter((c) => Boolean(c.isGap)).length;
+  const isIndustryItem = (c: AuditedKeyword) =>
+    c.keywordGroup === 'industry_recommended' || (!c.keywordGroup && c.recommendedKeep);
 
-  const counts = {
-    core_service: candidates.filter((c) => c.validationCategory === 'core_service').length,
-    proprietary: candidates.filter((c) => c.validationCategory === 'proprietary').length,
-    off_topic: candidates.filter((c) => c.validationCategory === 'off_topic').length,
-    all: candidates.length,
+  const industryCandidates = candidates.filter(isIndustryItem);
+  const siteCandidates = candidates.filter((c) => !isIndustryItem(c));
+
+  const coveredIndustry = industryCandidates.filter((c) => c.coveredOnSite === true);
+  const missingIndustry = industryCandidates.filter((c) => !c.coveredOnSite);
+
+  const selectedIndustryCount = industryCandidates.filter((c) =>
+    selectedKeywords.has(c.keyword)
+  ).length;
+  const selectedSiteCount = siteCandidates.filter((c) => selectedKeywords.has(c.keyword)).length;
+
+  const computedAlignment =
+    auditResult?.gapAnalysis?.alignmentScore ??
+    (industryCandidates.length > 0
+      ? Math.round((coveredIndustry.length / industryCandidates.length) * 100)
+      : 0);
+  const siteNoiseCount =
+    auditResult?.gapAnalysis?.siteNoiseCount ??
+    siteCandidates.filter((c) => c.validationCategory !== 'core_service').length;
+
+  const siteCounts = {
+    core_service: siteCandidates.filter((c) => c.validationCategory === 'core_service').length,
+    proprietary: siteCandidates.filter((c) => c.validationCategory === 'proprietary').length,
+    off_topic: siteCandidates.filter((c) => c.validationCategory === 'off_topic').length,
+    all: siteCandidates.length,
   };
 
-  const activeCounts = {
-    core_service: candidates.filter(
+  const siteActiveCounts = {
+    core_service: siteCandidates.filter(
       (c) => c.validationCategory === 'core_service' && selectedKeywords.has(c.keyword)
     ).length,
-    proprietary: candidates.filter(
+    proprietary: siteCandidates.filter(
       (c) => c.validationCategory === 'proprietary' && selectedKeywords.has(c.keyword)
     ).length,
-    off_topic: candidates.filter(
+    off_topic: siteCandidates.filter(
       (c) => c.validationCategory === 'off_topic' && selectedKeywords.has(c.keyword)
     ).length,
-    all: selectedKeywords.size,
+    all: selectedSiteCount,
   };
 
-  const visibleCandidates = candidates.filter((item) => {
-    if (originFilter === 'gaps' && !item.isGap) return false;
-    if (originFilter === 'on_site' && (item.onSite === false || item.isGap)) return false;
-    if (originFilter !== 'gaps' && bucketTab !== 'all' && item.validationCategory !== bucketTab) {
-      return false;
+  const visibleIndustryCandidates = industryCandidates.filter((item) => {
+    if (industryFilter === 'covered' && !item.coveredOnSite) return false;
+    if (industryFilter === 'missing' && item.coveredOnSite) return false;
+    if (searchFilter.trim()) {
+      return item.keyword.toLowerCase().includes(searchFilter.trim().toLowerCase());
     }
+    return true;
+  });
+
+  const visibleSiteCandidates = siteCandidates.filter((item) => {
+    if (bucketTab !== 'all' && item.validationCategory !== bucketTab) return false;
     if (searchFilter.trim()) {
       return item.keyword.toLowerCase().includes(searchFilter.trim().toLowerCase());
     }
@@ -961,16 +1014,24 @@ export function Step4ValidateKeywords({
         item.keyword === keyword ? { ...item, validationCategory: nextCategory } : item
       )
     );
-    if (nextCategory === 'core_service') {
-      setSelectedKeywords((prev) => new Set([...prev, keyword]));
-    }
   };
 
-  const bulkSetCategory = (category: ValidationCategory, select: boolean) => {
+  const bulkSetIndustry = (select: boolean) => {
     setSelectedKeywords((prev) => {
       const next = new Set(prev);
-      for (const item of candidates) {
-        if (item.validationCategory === category) {
+      for (const item of industryCandidates) {
+        if (select) next.add(item.keyword);
+        else next.delete(item.keyword);
+      }
+      return next;
+    });
+  };
+
+  const bulkSetSiteCategory = (category: ValidationCategory | 'all', select: boolean) => {
+    setSelectedKeywords((prev) => {
+      const next = new Set(prev);
+      for (const item of siteCandidates) {
+        if (category === 'all' || item.validationCategory === category) {
           if (select) next.add(item.keyword);
           else next.delete(item.keyword);
         }
@@ -985,6 +1046,9 @@ export function Step4ValidateKeywords({
     if (!candidates.some((c) => c.keyword.toLowerCase() === cleaned.toLowerCase())) {
       const manual: AuditedKeyword = {
         keyword: cleaned,
+        keywordGroup: 'industry_recommended',
+        coveredOnSite: false,
+        matchedPageUrl: null,
         intent: newIntent,
         monthlySearchVolume: 2000,
         topicCluster: 'core-product',
@@ -998,8 +1062,8 @@ export function Step4ValidateKeywords({
         sourceType: 'client_asset',
         validationCategory: 'core_service',
         recommendedKeep: true,
-        validationReason: t.step4.tabs.core_service.helper,
-        bucketReason: t.step4.tabs.core_service.helper,
+        validationReason: t.step4.part4ABanner,
+        bucketReason: t.step4.part4ABanner,
       };
       setCandidates((prev) => [manual, ...prev]);
     }
@@ -1008,6 +1072,12 @@ export function Step4ValidateKeywords({
   };
 
   const activeTabInfo = t.step4.tabs[bucketTab];
+  const alignmentColor =
+    computedAlignment >= 65
+      ? { bar: 'bg-[#34C759]', badge: 'bg-[#34C759]/14 text-[#1D7A34]' }
+      : computedAlignment >= 35
+        ? { bar: 'bg-[#FF9F0A]', badge: 'bg-[#FF9F0A]/15 text-[#9A4E00]' }
+        : { bar: 'bg-[#FF3B30]', badge: 'bg-[#FF3B30]/12 text-[#C81E1E]' };
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -1027,398 +1097,675 @@ export function Step4ValidateKeywords({
         <span>{t.step4.explainerBanner}</span>
       </div>
 
-      {/* Side-by-Side Current Site Keywords vs Recommended Industry Gaps */}
-      <div className="mb-4 grid gap-3 sm:grid-cols-2">
+      {/* Two-Part Sub-Step Switcher: 4A Industry AI Keywords -> 4B Website Reality & Gap */}
+      <div className="mb-5 grid gap-3 sm:grid-cols-2">
         <button
           type="button"
-          onClick={() => setOriginFilter(originFilter === 'on_site' ? 'all' : 'on_site')}
+          onClick={() => {
+            setSubStep('industry');
+            setSearchFilter('');
+          }}
           className={`rounded-2xl bg-white p-4 text-left shadow-xs transition ${
-            originFilter === 'on_site'
-              ? 'ring-2 ring-[#34C759]/50'
+            subStep === 'industry'
+              ? 'ring-2 ring-[#0071E3]'
               : 'ring-1 ring-black/[0.06] hover:bg-[#FAFAFC]'
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-semibold text-[#1D1D1F]">
-              {t.step4.currentSiteTitle}
+            <span className="text-[14px] font-semibold text-[#1D1D1F]">
+              {t.step4.substep4ATitle}
             </span>
-            <span className="rounded-full bg-[#34C759]/14 px-2.5 py-0.5 text-[12px] font-semibold text-[#1D7A34] tabular-nums">
-              {onSiteCount}
+            <span className="tabular-nums rounded-full bg-[#0071E3]/12 px-2.5 py-0.5 text-[12px] font-semibold text-[#005BB5]">
+              {selectedIndustryCount}/{industryCandidates.length}
             </span>
           </div>
-          <p className="mt-1 text-[12px] text-[#6E6E73]">
-            {t.step4.currentSiteSub(onSiteCount, auditResult?.crawledPages.length ?? 0)}
-          </p>
+          <p className="mt-1 text-[12px] text-[#6E6E73]">{t.step4.substep4ASub}</p>
         </button>
 
         <button
           type="button"
-          onClick={() => setOriginFilter(originFilter === 'gaps' ? 'all' : 'gaps')}
+          onClick={() => {
+            setSubStep('website');
+            setSearchFilter('');
+          }}
           className={`rounded-2xl bg-white p-4 text-left shadow-xs transition ${
-            originFilter === 'gaps'
-              ? 'ring-2 ring-[#0071E3]/50'
+            subStep === 'website'
+              ? 'ring-2 ring-[#1D1D1F]'
               : 'ring-1 ring-black/[0.06] hover:bg-[#FAFAFC]'
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-semibold text-[#1D1D1F]">
-              {t.step4.missingGapsTitle}
+            <span className="text-[14px] font-semibold text-[#1D1D1F]">
+              {t.step4.substep4BTitle}
             </span>
-            <span className="rounded-full bg-[#0071E3]/12 px-2.5 py-0.5 text-[12px] font-semibold text-[#005BB5] tabular-nums">
-              {gapCount}
+            <span className="tabular-nums rounded-full bg-black/[0.06] px-2.5 py-0.5 text-[12px] font-semibold text-[#424245]">
+              {selectedSiteCount}/{siteCandidates.length}
             </span>
           </div>
-          <p className="mt-1 text-[12px] text-[#6E6E73]">{t.step4.missingGapsSub(gapCount)}</p>
+          <p className="mt-1 text-[12px] text-[#6E6E73]">{t.step4.substep4BSub}</p>
         </button>
       </div>
 
-      {auditResult && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-5 py-3.5 text-[13px] shadow-xs ring-1 ring-black/[0.06]">
-          <div className="flex flex-wrap items-center gap-3 text-[#424245]">
-            <span>
-              <strong className="font-semibold text-[#1D1D1F]">
-                {auditResult.crawledPages.length}
-              </strong>{' '}
-              {t.step4.pagesScanned}
-            </span>
-            <span className="text-[#D2D2D7]">•</span>
-            <span>
-              <strong className="font-semibold text-[#1D1D1F]">{counts.core_service}</strong>{' '}
-              {t.step4.coreServiceStat}
-            </span>
-            <span className="text-[#D2D2D7]">•</span>
-            <span className="text-[#005BB5]">
-              <strong className="font-semibold">{counts.proprietary}</strong>{' '}
-              {t.step4.proprietaryStat}
-            </span>
-            <span className="text-[#D2D2D7]">•</span>
-            <span className="text-[#9A4E00]">
-              <strong className="font-semibold">{counts.off_topic}</strong> {t.step4.offTopicStat}
-            </span>
+      {subStep === 'industry' ? (
+        /* ==================== PART 4A: RECOMMENDED INDUSTRY AI KEYWORDS ==================== */
+        <div className="apple-card overflow-hidden">
+          <div className="border-b border-black/[0.06] bg-[#F5F9FF] px-6 py-3.5 text-[12px] text-[#1D1D1F]">
+            <span className="font-semibold text-[#005BB5]">{t.step4.substep4ATitle}:</span>{' '}
+            {t.step4.part4ABanner}
           </div>
-          {auditResult.crawledPages.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowPages((prev) => !prev)}
-              className="inline-flex items-center gap-1 text-[12px] font-medium text-[#0071E3] hover:underline"
-            >
-              {showPages ? t.step4.hidePages : t.step4.viewPages}
-              {showPages ? (
-                <ChevronUp className="h-3.5 w-3.5" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5" />
-              )}
-            </button>
-          )}
-        </div>
-      )}
 
-      {showPages && auditResult && (
-        <div className="soft-scroll mb-5 max-h-36 space-y-1 overflow-y-auto rounded-2xl bg-white p-4 text-[12px] text-[#6E6E73] ring-1 ring-black/[0.06]">
-          {auditResult.crawledPages.map((p) => (
-            <p key={p.url} className="truncate">
-              <a
-                href={p.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-medium text-[#1D1D1F] hover:text-[#0071E3]"
-              >
-                {p.title}
-              </a>{' '}
-              — {p.url}
-            </p>
-          ))}
-        </div>
-      )}
-
-      <div className="apple-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] px-6 py-4">
-          {originFilter === 'gaps' ? (
-            <div className="flex items-center gap-3">
-              <span className="text-[13px] font-semibold text-[#1D1D1F]">
-                {t.step4.missingGapsTitle} ({gapCount})
-              </span>
-              <button
-                type="button"
-                onClick={() => setOriginFilter('all')}
-                className="text-[12px] font-semibold text-[#0071E3] hover:underline"
-              >
-                {t.step4.showAllTerms}
-              </button>
-            </div>
-          ) : (
-            <div className="flex flex-wrap gap-1.5">
-              {tabOrder.map((tabId) => {
-                const active = bucketTab === tabId;
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] px-6 py-4">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'all', label: t.step4.filterAllIndustry, count: industryCandidates.length },
+                  { id: 'covered', label: t.step4.filterCovered, count: coveredIndustry.length },
+                  { id: 'missing', label: t.step4.filterMissing, count: missingIndustry.length },
+                ] as const
+              ).map((pill) => {
+                const active = industryFilter === pill.id;
                 return (
                   <button
-                    key={tabId}
+                    key={pill.id}
                     type="button"
-                    onClick={() => setBucketTab(tabId)}
+                    onClick={() => setIndustryFilter(pill.id)}
                     className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition ${
                       active
-                        ? 'bg-[#1D1D1F] text-white'
+                        ? 'bg-[#0071E3] text-white'
                         : 'bg-[#F5F5F7] text-[#6E6E73] hover:bg-[#E8E8ED] hover:text-[#1D1D1F]'
                     }`}
                   >
-                    {t.step4.tabs[tabId].label}
+                    {pill.label}
                     <span
                       className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10px] ${
                         active ? 'bg-white/20 text-white' : 'bg-black/[0.06] text-[#6E6E73]'
                       }`}
                     >
-                      {activeCounts[tabId]}/{counts[tabId]}
+                      {pill.count}
                     </span>
                   </button>
                 );
               })}
             </div>
-          )}
 
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#86868B]" />
-            <input
-              type="text"
-              value={searchFilter}
-              onChange={(e) => setSearchFilter(e.target.value)}
-              placeholder={t.step4.filterPlaceholder}
-              className="rounded-full bg-[#F5F5F7] py-1.5 pr-3 pl-8 text-[12px] text-[#1D1D1F] outline-none focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30"
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.05] bg-[#FAFAFC] px-6 py-3 text-[12px] text-[#6E6E73]">
-          <span>{activeTabInfo.helper}</span>
-          {bucketTab !== 'all' && originFilter !== 'gaps' && (
-            <div className="flex items-center gap-3 font-medium">
-              <button
-                type="button"
-                onClick={() => bulkSetCategory(bucketTab, true)}
-                className="text-[#0071E3] hover:underline"
-              >
-                {t.step4.includeAll}
-              </button>
-              <button
-                type="button"
-                onClick={() => bulkSetCategory(bucketTab, false)}
-                className="text-[#86868B] hover:text-[#1D1D1F]"
-              >
-                {t.step4.excludeAll}
-              </button>
-            </div>
-          )}
-        </div>
-
-        <div className="soft-scroll max-h-[420px] divide-y divide-black/[0.05] overflow-y-auto">
-          {visibleCandidates.map((item) => {
-            const checked = selectedKeywords.has(item.keyword);
-            const badge =
-              item.validationCategory === 'proprietary'
-                ? {
-                    label: t.step4.badges.proprietary,
-                    cls: 'bg-[#0071E3]/10 text-[#005BB5]',
-                    icon: Tag,
-                  }
-                : item.validationCategory === 'off_topic'
-                  ? {
-                      label: t.step4.badges.off_topic,
-                      cls: 'bg-[#FF9F0A]/15 text-[#9A4E00]',
-                      icon: AlertCircle,
-                    }
-                  : {
-                      label: t.step4.badges.core_service,
-                      cls: 'bg-[#34C759]/12 text-[#1D7A34]',
-                      icon: CheckCircle2,
-                    };
-            const BadgeIcon = badge.icon;
-            return (
-              <div
-                key={item.keyword}
-                className={`flex w-full items-start gap-3.5 px-6 py-3.5 text-left transition ${
-                  checked
-                    ? 'bg-white hover:bg-[#FAFAFC]'
-                    : 'bg-[#FAFAFC]/60 opacity-80 hover:opacity-100'
-                }`}
-              >
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2.5 text-[12px] font-medium">
                 <button
                   type="button"
-                  onClick={() => toggleKeyword(item.keyword)}
-                  aria-label={item.keyword}
-                  className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
+                  onClick={() => bulkSetIndustry(true)}
+                  className="text-[#0071E3] hover:underline"
+                >
+                  {t.step4.selectAllIndustry}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => bulkSetIndustry(false)}
+                  className="text-[#86868B] hover:text-[#1D1D1F]"
+                >
+                  {t.step4.clearAllIndustry}
+                </button>
+              </div>
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#86868B]" />
+                <input
+                  type="text"
+                  value={searchFilter}
+                  onChange={(e) => setSearchFilter(e.target.value)}
+                  placeholder={t.step4.filterPlaceholder}
+                  className="rounded-full bg-[#F5F5F7] py-1.5 pr-3 pl-8 text-[12px] text-[#1D1D1F] outline-none focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="soft-scroll max-h-[430px] divide-y divide-black/[0.05] overflow-y-auto">
+            {visibleIndustryCandidates.map((item) => {
+              const checked = selectedKeywords.has(item.keyword);
+              const covered = Boolean(item.coveredOnSite);
+              const linkUrl = item.matchedPageUrl || item.sourceUrl;
+              return (
+                <div
+                  key={item.keyword}
+                  className={`flex w-full items-start gap-3.5 px-6 py-3.5 text-left transition ${
                     checked
-                      ? 'border-[#0071E3] bg-[#0071E3] text-white'
-                      : 'border-black/20 bg-white'
+                      ? 'bg-white hover:bg-[#FAFAFC]'
+                      : 'bg-[#FAFAFC]/60 opacity-75 hover:opacity-100'
                   }`}
                 >
-                  {checked && <Check className="h-3 w-3 stroke-[3]" />}
-                </button>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleKeyword(item.keyword)}
-                      className="text-left text-[14px] font-medium text-[#1D1D1F] hover:text-[#0071E3]"
-                    >
-                      {item.keyword}
-                    </button>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${badge.cls}`}
-                    >
-                      <BadgeIcon className="h-3 w-3" />
-                      {badge.label}
-                    </span>
-                    {item.isGap && (
+                  <button
+                    type="button"
+                    onClick={() => toggleKeyword(item.keyword)}
+                    aria-label={item.keyword}
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
+                      checked
+                        ? 'border-[#0071E3] bg-[#0071E3] text-white'
+                        : 'border-black/20 bg-white'
+                    }`}
+                  >
+                    {checked && <Check className="h-3 w-3 stroke-[3]" />}
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => toggleKeyword(item.keyword)}
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition ${
-                          checked
-                            ? 'bg-[#0071E3] text-white'
-                            : 'bg-[#0071E3]/10 text-[#005BB5] hover:bg-[#0071E3]/18'
-                        }`}
+                        className="text-left text-[14px] font-medium text-[#1D1D1F] hover:text-[#0071E3]"
                       >
-                        {checked ? t.step4.inAuditBtn : t.step4.addToAuditBtn}
+                        {item.keyword}
                       </button>
-                    )}
-                    {item.sourceType === 'search_suggest' && (
-                      <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10px] font-medium text-[#6E6E73]">
-                        {t.step4.badges.searchSuggest}
-                      </span>
-                    )}
-                    {item.sourceType === 'competitor_gap' && (
-                      <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10px] font-medium text-[#6E6E73]">
-                        {t.step4.badges.competitorGap}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-[12px] text-[#6E6E73]">
-                    {item.bucketReason || item.validationReason}
-                  </p>
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      {item.sourceUrl && (
+                      {covered ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#34C759]/14 px-2.5 py-0.5 text-[11px] font-semibold text-[#1D7A34]">
+                          <CheckCircle2 className="h-3 w-3" />
+                          {t.step4.coveredOnSiteBadge}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#0071E3]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#005BB5]">
+                          <Sparkles className="h-3 w-3" />
+                          {t.step4.missingFromSiteBadge}
+                        </span>
+                      )}
+                      {item.sourceType === 'search_suggest' && (
+                        <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10px] font-medium text-[#6E6E73]">
+                          {t.step4.badges.searchSuggest}
+                        </span>
+                      )}
+                      {item.sourceType === 'competitor_gap' && (
+                        <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10px] font-medium text-[#6E6E73]">
+                          {t.step4.badges.competitorGap}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[12px] text-[#6E6E73]">
+                      {item.bucketReason || item.validationReason}
+                    </p>
+                    {linkUrl && (
+                      <div className="mt-1.5">
                         <a
-                          href={item.sourceUrl}
+                          href={linkUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 rounded-full bg-[#F5F5F7] px-2.5 py-0.5 text-[11px] font-medium text-[#0071E3] hover:bg-[#E8E8ED]"
                         >
-                          <span>{t.step4.sourceLabel}:</span>
-                          <span className="max-w-[200px] truncate">
-                            {formatCompactUrl(item.sourceUrl)}
+                          <span>{covered ? t.step4.matchedPageLabel : t.step4.sourceLabel}:</span>
+                          <span className="max-w-[220px] truncate">
+                            {formatCompactUrl(linkUrl)}
                           </span>
                           <ExternalLink className="h-2.5 w-2.5 shrink-0" />
                         </a>
-                      )}
-                    </div>
-                    <label className="inline-flex items-center gap-1.5 text-[11px] text-[#86868B]">
-                      <span>{t.step4.moveBucketLabel}</span>
-                      <select
-                        value={item.validationCategory}
-                        onChange={(e) =>
-                          moveKeywordBucket(item.keyword, e.target.value as ValidationCategory)
-                        }
-                        className="rounded-full bg-[#F5F5F7] px-2.5 py-0.5 text-[11px] font-medium text-[#1D1D1F] outline-none hover:bg-[#E8E8ED]"
-                      >
-                        <option value="core_service">{t.step4.badges.core_service}</option>
-                        <option value="proprietary">{t.step4.badges.proprietary}</option>
-                        <option value="off_topic">{t.step4.badges.off_topic}</option>
-                      </select>
-                    </label>
+                      </div>
+                    )}
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="tabular-nums text-[12px] font-semibold text-[#1D1D1F]">
+                      {item.relevanceScore}
+                    </p>
+                    <p className="text-[10px] text-[#86868B]">{t.step4.intents[item.intent]}</p>
                   </div>
                 </div>
-                <div className="shrink-0 text-right">
-                  <p className="tabular-nums text-[12px] font-semibold text-[#1D1D1F]">
-                    {item.relevanceScore}
-                  </p>
-                  <p className="text-[10px] text-[#86868B]">{t.step4.intents[item.intent]}</p>
-                </div>
+              );
+            })}
+            {visibleIndustryCandidates.length === 0 && (
+              <div className="px-6 py-10 text-center text-[13px] text-[#86868B]">
+                {t.step4.emptyBucket}
               </div>
-            );
-          })}
-          {visibleCandidates.length === 0 && (
-            <div className="px-6 py-10 text-center text-[13px] text-[#86868B]">
-              {t.step4.emptyBucket}
-            </div>
-          )}
-        </div>
+            )}
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-black/[0.06] bg-[#FAFAFC] px-6 py-3.5">
-          <input
-            type="text"
-            value={newKw}
-            onChange={(e) => setNewKw(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') handleAddManual();
-            }}
-            placeholder={t.step4.manualPlaceholder}
-            className="min-w-[200px] flex-1 rounded-full bg-white px-4 py-2 text-[13px] text-[#1D1D1F] ring-1 ring-black/[0.07] outline-none focus:ring-2 focus:ring-[#0071E3]/40"
-          />
-          <select
-            value={newIntent}
-            onChange={(e) => setNewIntent(e.target.value as SearchIntent)}
-            className="rounded-full bg-white px-3 py-2 text-[12px] text-[#1D1D1F] ring-1 ring-black/[0.07] outline-none"
-          >
-            <option value="commercial">{t.step4.intents.commercial}</option>
-            <option value="transactional">{t.step4.intents.transactional}</option>
-            <option value="informational">{t.step4.intents.informational}</option>
-            <option value="navigational">{t.step4.intents.navigational}</option>
-          </select>
-          <button
-            type="button"
-            onClick={handleAddManual}
-            className="apple-btn-secondary inline-flex items-center gap-1 px-3.5 py-2 text-[12px]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {t.step4.addBtn}
-          </button>
-          <input
-            ref={csvRef}
-            type="file"
-            accept=".csv,text/csv"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void onImportCsv(f);
-              e.target.value = '';
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => csvRef.current?.click()}
-            className="apple-btn-secondary inline-flex items-center gap-1 px-3.5 py-2 text-[12px]"
-          >
-            <Upload className="h-3.5 w-3.5 text-[#6E6E73]" />
-            {t.step4.importCsv}
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.06] px-6 py-4">
-          <button
-            type="button"
-            onClick={onBack}
-            className="apple-btn-secondary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            {t.step4.backBtn}
-          </button>
-          <div className="flex items-center gap-4">
-            <span className="tabular-nums text-[13px] text-[#6E6E73]">
-              <strong className="font-semibold text-[#1D1D1F]">{selectedKeywords.size}</strong>{' '}
-              {t.step4.approvedLabel}
-            </span>
+          <div className="flex flex-wrap items-center gap-2 border-t border-black/[0.06] bg-[#FAFAFC] px-6 py-3.5">
+            <input
+              type="text"
+              value={newKw}
+              onChange={(e) => setNewKw(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleAddManual();
+              }}
+              placeholder={t.step4.manualPlaceholder}
+              className="min-w-[200px] flex-1 rounded-full bg-white px-4 py-2 text-[13px] text-[#1D1D1F] ring-1 ring-black/[0.07] outline-none focus:ring-2 focus:ring-[#0071E3]/40"
+            />
+            <select
+              value={newIntent}
+              onChange={(e) => setNewIntent(e.target.value as SearchIntent)}
+              className="rounded-full bg-white px-3 py-2 text-[12px] text-[#1D1D1F] ring-1 ring-black/[0.07] outline-none"
+            >
+              <option value="commercial">{t.step4.intents.commercial}</option>
+              <option value="transactional">{t.step4.intents.transactional}</option>
+              <option value="informational">{t.step4.intents.informational}</option>
+              <option value="navigational">{t.step4.intents.navigational}</option>
+            </select>
             <button
               type="button"
-              disabled={selectedKeywords.size === 0}
-              onClick={onGenerateFinalReport}
-              className="apple-btn-primary inline-flex items-center gap-2 px-6 py-3 text-[14px] disabled:opacity-40"
+              onClick={handleAddManual}
+              className="apple-btn-secondary inline-flex items-center gap-1 px-3.5 py-2 text-[12px]"
             >
-              {t.step4.generateBtn}
-              <ArrowRight className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5" />
+              {t.step4.addBtn}
+            </button>
+            <input
+              ref={csvRef}
+              type="file"
+              accept=".csv,text/csv"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void onImportCsv(f);
+                e.target.value = '';
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => csvRef.current?.click()}
+              className="apple-btn-secondary inline-flex items-center gap-1 px-3.5 py-2 text-[12px]"
+            >
+              <Upload className="h-3.5 w-3.5 text-[#6E6E73]" />
+              {t.step4.importCsv}
             </button>
           </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.06] px-6 py-4">
+            <button
+              type="button"
+              onClick={onBack}
+              className="apple-btn-secondary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              {t.step4.backBtn}
+            </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="tabular-nums text-[12px] text-[#6E6E73]">
+                <strong className="font-semibold text-[#1D1D1F]">{selectedIndustryCount}</strong>{' '}
+                {t.step4.industrySelectedLabel}
+                {selectedSiteCount > 0 && (
+                  <>
+                    {' + '}
+                    <strong className="font-semibold text-[#1D1D1F]">{selectedSiteCount}</strong>{' '}
+                    {t.step4.siteOptionalSelectedLabel}
+                  </>
+                )}{' '}
+                ·{' '}
+                <strong className="font-semibold text-[#1D1D1F]">{selectedKeywords.size}</strong>{' '}
+                {t.step4.approvedLabel}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSubStep('website');
+                  setSearchFilter('');
+                }}
+                className="apple-btn-secondary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px]"
+              >
+                {t.step4.continueTo4BBtn}
+                <ArrowRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                disabled={selectedKeywords.size === 0}
+                onClick={onGenerateFinalReport}
+                className="apple-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-[13px] disabled:opacity-40"
+              >
+                {t.step4.generateBtn}
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+      ) : (
+        /* ==================== PART 4B: WEBSITE REALITY & GAP (OPTIONAL) ==================== */
+        <div className="space-y-4">
+          {/* Website-to-AI Reality Gap Card */}
+          <div className="apple-card p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-[16px] font-semibold text-[#1D1D1F]">
+                  {t.step4.gapCardTitle}
+                </h2>
+                <p className="mt-0.5 text-[12px] text-[#6E6E73]">{t.step4.gapCardSub}</p>
+              </div>
+              <div className="text-right">
+                <span
+                  className={`tabular-nums inline-flex items-center rounded-full px-3 py-1 text-[13px] font-semibold ${alignmentColor.badge}`}
+                >
+                  {computedAlignment}% {t.step4.alignmentLabel}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-3.5 h-2 w-full overflow-hidden rounded-full bg-black/[0.06]">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${alignmentColor.bar}`}
+                style={{ width: `${Math.max(4, Math.min(100, computedAlignment))}%` }}
+              />
+            </div>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl bg-[#FAFAFC] p-4 ring-1 ring-black/[0.05]">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#005BB5]">
+                  {t.step4.industryDemandCol}
+                </p>
+                <div className="mt-2 flex items-baseline gap-4">
+                  <div>
+                    <span className="tabular-nums text-[22px] font-semibold text-[#1D7A34]">
+                      {coveredIndustry.length}
+                    </span>{' '}
+                    <span className="text-[12px] text-[#6E6E73]">{t.step4.coveredOnSiteBadge}</span>
+                  </div>
+                  <div>
+                    <span className="tabular-nums text-[22px] font-semibold text-[#0071E3]">
+                      {missingIndustry.length}
+                    </span>{' '}
+                    <span className="text-[12px] text-[#6E6E73]">{t.step4.filterMissing}</span>
+                  </div>
+                </div>
+                {missingIndustry.length > 0 && (
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {missingIndustry.slice(0, 5).map((gap) => (
+                      <span
+                        key={gap.keyword}
+                        className="rounded-full bg-[#0071E3]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#005BB5]"
+                      >
+                        {gap.keyword}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-2xl bg-[#FAFAFC] p-4 ring-1 ring-black/[0.05]">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#6E6E73]">
+                    {t.step4.websiteRealityCol}
+                  </p>
+                  {auditResult && auditResult.crawledPages.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowPages((prev) => !prev)}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0071E3] hover:underline"
+                    >
+                      {showPages ? t.step4.hidePages : t.step4.viewPages}
+                      {showPages ? (
+                        <ChevronUp className="h-3 w-3" />
+                      ) : (
+                        <ChevronDown className="h-3 w-3" />
+                      )}
+                    </button>
+                  )}
+                </div>
+                <div className="mt-2 flex flex-wrap items-baseline gap-4">
+                  <div>
+                    <span className="tabular-nums text-[22px] font-semibold text-[#1D1D1F]">
+                      {siteCandidates.length}
+                    </span>{' '}
+                    <span className="text-[12px] text-[#6E6E73]">
+                      ({auditResult?.crawledPages.length ?? 0} {t.step4.pagesScanned})
+                    </span>
+                  </div>
+                  <div>
+                    <span className="tabular-nums text-[18px] font-semibold text-[#9A4E00]">
+                      {siteNoiseCount}
+                    </span>{' '}
+                    <span className="text-[12px] text-[#6E6E73]">
+                      {t.step4.proprietaryStat} / {t.step4.offTopicStat}
+                    </span>
+                  </div>
+                </div>
+                {showPages && auditResult && (
+                  <div className="soft-scroll mt-3 max-h-28 space-y-1 overflow-y-auto rounded-xl bg-white p-2.5 text-[11px] text-[#6E6E73] ring-1 ring-black/[0.06]">
+                    {auditResult.crawledPages.map((p) => (
+                      <p key={p.url} className="truncate">
+                        <a
+                          href={p.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-[#1D1D1F] hover:text-[#0071E3]"
+                        >
+                          {p.title}
+                        </a>{' '}
+                        — {p.url}
+                      </p>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="apple-card overflow-hidden">
+            <div className="border-b border-black/[0.06] bg-[#FFFBF2] px-6 py-3.5 text-[12px] text-[#6E4500]">
+              <span className="font-semibold text-[#9A4E00]">{t.step4.optionalExcludedBadge}:</span>{' '}
+              {t.step4.part4BBanner}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] px-6 py-4">
+              <div className="flex flex-wrap gap-1.5">
+                {tabOrder.map((tabId) => {
+                  const active = bucketTab === tabId;
+                  return (
+                    <button
+                      key={tabId}
+                      type="button"
+                      onClick={() => setBucketTab(tabId)}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition ${
+                        active
+                          ? 'bg-[#1D1D1F] text-white'
+                          : 'bg-[#F5F5F7] text-[#6E6E73] hover:bg-[#E8E8ED] hover:text-[#1D1D1F]'
+                      }`}
+                    >
+                      {t.step4.tabs[tabId].label}
+                      <span
+                        className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10px] ${
+                          active ? 'bg-white/20 text-white' : 'bg-black/[0.06] text-[#6E6E73]'
+                        }`}
+                      >
+                        {siteActiveCounts[tabId]}/{siteCounts[tabId]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#86868B]" />
+                <input
+                  type="text"
+                  value={searchFilter}
+                  onChange={(e) => setSearchFilter(e.target.value)}
+                  placeholder={t.step4.filterPlaceholder}
+                  className="rounded-full bg-[#F5F5F7] py-1.5 pr-3 pl-8 text-[12px] text-[#1D1D1F] outline-none focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.05] bg-[#FAFAFC] px-6 py-3 text-[12px] text-[#6E6E73]">
+              <span>{activeTabInfo.helper}</span>
+              <div className="flex items-center gap-3 font-medium">
+                <button
+                  type="button"
+                  onClick={() => bulkSetSiteCategory(bucketTab, true)}
+                  className="text-[#0071E3] hover:underline"
+                >
+                  {t.step4.includeAll}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => bulkSetSiteCategory(bucketTab, false)}
+                  className="text-[#86868B] hover:text-[#1D1D1F]"
+                >
+                  {t.step4.excludeAll}
+                </button>
+              </div>
+            </div>
+
+            <div className="soft-scroll max-h-[380px] divide-y divide-black/[0.05] overflow-y-auto">
+              {visibleSiteCandidates.map((item) => {
+                const checked = selectedKeywords.has(item.keyword);
+                const badge =
+                  item.validationCategory === 'proprietary'
+                    ? {
+                        label: t.step4.badges.proprietary,
+                        cls: 'bg-[#0071E3]/10 text-[#005BB5]',
+                        icon: Tag,
+                      }
+                    : item.validationCategory === 'off_topic'
+                      ? {
+                          label: t.step4.badges.off_topic,
+                          cls: 'bg-[#FF9F0A]/15 text-[#9A4E00]',
+                          icon: AlertCircle,
+                        }
+                      : {
+                          label: t.step4.badges.core_service,
+                          cls: 'bg-[#34C759]/12 text-[#1D7A34]',
+                          icon: CheckCircle2,
+                        };
+                const BadgeIcon = badge.icon;
+                return (
+                  <div
+                    key={item.keyword}
+                    className={`flex w-full items-start gap-3.5 px-6 py-3.5 text-left transition ${
+                      checked
+                        ? 'bg-white hover:bg-[#FAFAFC]'
+                        : 'bg-[#FAFAFC]/60 opacity-85 hover:opacity-100'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleKeyword(item.keyword)}
+                      aria-label={item.keyword}
+                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
+                        checked
+                          ? 'border-[#0071E3] bg-[#0071E3] text-white'
+                          : 'border-black/20 bg-white'
+                      }`}
+                    >
+                      {checked && <Check className="h-3 w-3 stroke-[3]" />}
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleKeyword(item.keyword)}
+                          className="text-left text-[14px] font-medium text-[#1D1D1F] hover:text-[#0071E3]"
+                        >
+                          {item.keyword}
+                        </button>
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${badge.cls}`}
+                        >
+                          <BadgeIcon className="h-3 w-3" />
+                          {badge.label}
+                        </span>
+                        {item.alignedWithIndustry ? (
+                          <span className="rounded-full bg-[#34C759]/12 px-2 py-0.5 text-[10px] font-semibold text-[#1D7A34]">
+                            {t.step4.alignedTermBadge}
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10px] font-medium text-[#6E6E73]">
+                            {t.step4.siteOnlyBadge}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => toggleKeyword(item.keyword)}
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition ${
+                            checked
+                              ? 'bg-[#0071E3] text-white'
+                              : 'bg-black/[0.06] text-[#424245] hover:bg-[#0071E3]/12 hover:text-[#005BB5]'
+                          }`}
+                        >
+                          {checked ? t.step4.includedInAuditBtn : t.step4.includeInAuditBtn}
+                        </button>
+                      </div>
+                      <p className="mt-1 text-[12px] text-[#6E6E73]">
+                        {item.bucketReason || item.validationReason}
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          {item.sourceUrl && (
+                            <a
+                              href={item.sourceUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-full bg-[#F5F5F7] px-2.5 py-0.5 text-[11px] font-medium text-[#0071E3] hover:bg-[#E8E8ED]"
+                            >
+                              <span>{t.step4.sourceLabel}:</span>
+                              <span className="max-w-[200px] truncate">
+                                {formatCompactUrl(item.sourceUrl)}
+                              </span>
+                              <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                            </a>
+                          )}
+                        </div>
+                        <label className="inline-flex items-center gap-1.5 text-[11px] text-[#86868B]">
+                          <span>{t.step4.moveBucketLabel}</span>
+                          <select
+                            value={item.validationCategory}
+                            onChange={(e) =>
+                              moveKeywordBucket(item.keyword, e.target.value as ValidationCategory)
+                            }
+                            className="rounded-full bg-[#F5F5F7] px-2.5 py-0.5 text-[11px] font-medium text-[#1D1D1F] outline-none hover:bg-[#E8E8ED]"
+                          >
+                            <option value="core_service">{t.step4.badges.core_service}</option>
+                            <option value="proprietary">{t.step4.badges.proprietary}</option>
+                            <option value="off_topic">{t.step4.badges.off_topic}</option>
+                          </select>
+                        </label>
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="tabular-nums text-[12px] font-semibold text-[#1D1D1F]">
+                        {item.relevanceScore}
+                      </p>
+                      <p className="text-[10px] text-[#86868B]">{t.step4.intents[item.intent]}</p>
+                    </div>
+                  </div>
+                );
+              })}
+              {visibleSiteCandidates.length === 0 && (
+                <div className="px-6 py-10 text-center text-[13px] text-[#86868B]">
+                  {t.step4.emptyBucket}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.06] px-6 py-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setSubStep('industry');
+                  setSearchFilter('');
+                }}
+                className="apple-btn-secondary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px]"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                {t.step4.backTo4ABtn}
+              </button>
+              <div className="flex flex-wrap items-center gap-4">
+                <span className="tabular-nums text-[12px] text-[#6E6E73]">
+                  <strong className="font-semibold text-[#1D1D1F]">{selectedIndustryCount}</strong>{' '}
+                  {t.step4.industrySelectedLabel}
+                  {selectedSiteCount > 0 && (
+                    <>
+                      {' + '}
+                      <strong className="font-semibold text-[#1D1D1F]">{selectedSiteCount}</strong>{' '}
+                      {t.step4.siteOptionalSelectedLabel}
+                    </>
+                  )}{' '}
+                  ·{' '}
+                  <strong className="font-semibold text-[#1D1D1F]">{selectedKeywords.size}</strong>{' '}
+                  {t.step4.approvedLabel}
+                </span>
+                <button
+                  type="button"
+                  disabled={selectedKeywords.size === 0}
+                  onClick={onGenerateFinalReport}
+                  className="apple-btn-primary inline-flex items-center gap-2 px-6 py-3 text-[14px] disabled:opacity-40"
+                >
+                  {t.step4.generateBtn}
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
