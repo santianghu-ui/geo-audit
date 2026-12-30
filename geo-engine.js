@@ -67,6 +67,8 @@ function computeLlmVisibilityScore(mentions) {
 function classifySwot({
   keyword,
   intent,
+  brandName,
+  language = 'en',
   clientVisibility,
   topCompetitor,
   topCompetitorVisibility,
@@ -75,37 +77,72 @@ function classifySwot({
   strongVisibility,
   weakVisibility,
 }) {
+  const isEs = String(language).toLowerCase().startsWith('es');
   const gap = roundTo(clientVisibility - topCompetitorVisibility, 2);
-  const rival = topCompetitor || 'competitors';
+  const rival = topCompetitor || (isEs ? 'la competencia' : 'competitors');
+  const selfLabel = brandName || (isEs ? 'tu marca' : 'your brand');
   const hasStrongSerp = clientSerpRank != null && clientSerpRank <= 5;
   const threatMargin = 10;
   const contestedTolerance = 5;
 
+  const intentEs = {
+    commercial: 'comercial',
+    informational: 'informativa',
+    transactional: 'transaccional',
+    navigational: 'de navegación',
+  }[intent] || 'comercial';
+
   if (clientVisibility >= strongVisibility && gap >= -contestedTolerance) {
+    if (isEs) {
+      const leadDesc =
+        gap >= 0
+          ? `superando a ${rival} por +${gap.toFixed(1)} pts`
+          : `manteniendo paridad con ${rival} (${gap.toFixed(1)} pts)`;
+      return {
+        category: 'strength',
+        rationale: `Fuerte visibilidad en IA (${clientVisibility.toFixed(1)}/100), ${leadDesc}.`,
+        recommendedAction:
+          'Defiende tu cuota de citas actualizando contenido propio, datos estructurados (Schema) y menciones externas de autoridad.',
+      };
+    }
     const leadDesc =
       gap >= 0
         ? `leads ${rival} by +${gap.toFixed(1)} pts`
         : `maintains parity with ${rival} (${gap.toFixed(1)} pts)`;
     return {
       category: 'strength',
-      rationale: `Strong GEO visibility (${clientVisibility.toFixed(1)}/100) and ${leadDesc}.`,
+      rationale: `Strong AI visibility (${clientVisibility.toFixed(1)}/100) and ${leadDesc}.`,
       recommendedAction:
-        'Defend citation share by refreshing primary research, structured schema, and authoritative third-party mentions.',
+        'Defend your citation share by refreshing primary content, structured schema, and authoritative third-party mentions.',
     };
   }
 
   if (topCompetitorVisibility >= strongVisibility && (gap <= -threatMargin || hasStrongSerp)) {
     if (hasStrongSerp && clientVisibility < strongVisibility) {
+      if (isEs) {
+        return {
+          category: 'threat',
+          rationale: `Brecha de Google a IA: ${selfLabel} posiciona #${clientSerpRank} en búsqueda orgánica, pero ${rival} domina las respuestas de IA (${topCompetitorVisibility.toFixed(1)} vs ${clientVisibility.toFixed(1)}).`,
+          recommendedAction: `Revisa las páginas citadas de ${rival}; agrega bloques de respuesta claros, tablas comparativas y datos verificables para convertir tu posición en Google en citas de IA.`,
+        };
+      }
       return {
         category: 'threat',
-        rationale: `SERP-to-GEO erosion: client ranks #${clientSerpRank} organically, but ${rival} dominates LLM answers (${topCompetitorVisibility.toFixed(1)} vs ${clientVisibility.toFixed(1)}).`,
-        recommendedAction: `Audit pages cited for ${rival}; add concise entity-rich answer blocks, comparative tables, and verifiable statistics to convert SERP rank into LLM citations.`,
+        rationale: `SERP-to-AI gap: ${selfLabel} ranks #${clientSerpRank} organically, but ${rival} dominates AI answers (${topCompetitorVisibility.toFixed(1)} vs ${clientVisibility.toFixed(1)}).`,
+        recommendedAction: `Audit pages cited for ${rival}; add concise answer blocks, comparison tables, and verifiable facts to convert your search rank into AI citations.`,
+      };
+    }
+    if (isEs) {
+      return {
+        category: 'threat',
+        rationale: `${rival} domina la visibilidad en IA (${topCompetitorVisibility.toFixed(1)}/100) con una ventaja de ${Math.abs(gap).toFixed(1)} pts sobre ${selfLabel} (${clientVisibility.toFixed(1)}/100).`,
+        recommendedAction: `Crea contenido de posicionamiento frente a ${rival}: publica pruebas de valor, consigue menciones externas de autoridad y responde preguntas de intención ${intentEs}.`,
       };
     }
     return {
       category: 'threat',
-      rationale: `${rival} dominates generative visibility (${topCompetitorVisibility.toFixed(1)}/100) with a ${Math.abs(gap).toFixed(1)}-pt lead over client (${clientVisibility.toFixed(1)}/100).`,
-      recommendedAction: `Launch targeted counter-positioning against ${rival}: publish benchmark evidence, earn high-authority external citations, and optimize for ${intent} prompt patterns.`,
+      rationale: `${rival} dominates AI visibility (${topCompetitorVisibility.toFixed(1)}/100) with a ${Math.abs(gap).toFixed(1)}-pt lead over ${selfLabel} (${clientVisibility.toFixed(1)}/100).`,
+      recommendedAction: `Launch targeted counter-positioning against ${rival}: publish benchmark proof, earn authoritative external mentions, and optimize for ${intent} prompt patterns.`,
     };
   }
 
@@ -115,35 +152,74 @@ function classifySwot({
     (topCompetitorVisibility < weakVisibility || clientVisibility >= topCompetitorVisibility);
 
   if (isUncontested) {
+    if (isEs) {
+      const volNote =
+        monthlySearchVolume > 0
+          ? ` (${monthlySearchVolume.toLocaleString('es-ES')} búsquedas mensuales)`
+          : '';
+      return {
+        category: 'opportunity',
+        rationale: `Espacio abierto en IA sin líder claro${volNote}: ${selfLabel} (${clientVisibility.toFixed(1)}) y ${rival} (${topCompetitorVisibility.toFixed(1)}) siguen por debajo del umbral de autoridad.`,
+        recommendedAction: `Publica una página pilar definitiva para "${keyword}" con preguntas frecuentes (FAQ Schema), detalles concretos y definiciones claras para capturar liderazgo primero.`,
+      };
+    }
     const volNote =
       monthlySearchVolume > 0 ? ` (${monthlySearchVolume.toLocaleString('en-US')} monthly searches)` : '';
     return {
       category: 'opportunity',
-      rationale: `Uncontested generative whitespace${volNote}: client (${clientVisibility.toFixed(1)}) and ${rival} (${topCompetitorVisibility.toFixed(1)}) both sit below authority threshold.`,
-      recommendedAction: `Publish definitive, citation-ready pillar content for '${keyword}' with FAQ schema, original metrics, and clear entity definitions to capture first-mover LLM authority.`,
+      rationale: `Uncontested AI whitespace${volNote}: ${selfLabel} (${clientVisibility.toFixed(1)}) and ${rival} (${topCompetitorVisibility.toFixed(1)}) both sit below the authority threshold.`,
+      recommendedAction: `Publish definitive, citation-ready pillar content for "${keyword}" with FAQ schema, clear details, and structured answers to capture first-mover AI authority.`,
+    };
+  }
+
+  if (isEs) {
+    return {
+      category: 'weakness',
+      rationale: `Presencia en IA por debajo del objetivo (${clientVisibility.toFixed(1)}/100), detrás de ${rival} (${topCompetitorVisibility.toFixed(1)}/100, diferencia de ${gap >= 0 ? '+' : ''}${gap.toFixed(1)} pts).`,
+      recommendedAction: `Cierra la brecha en "${keyword}" reforzando profundidad de contenido, reseñas externas y comparativas claras de tus servicios.`,
     };
   }
 
   return {
     category: 'weakness',
-    rationale: `Underperforming GEO presence (${clientVisibility.toFixed(1)}/100) trailing ${rival} (${topCompetitorVisibility.toFixed(1)}/100, gap ${gap >= 0 ? '+' : ''}${gap.toFixed(1)} pts).`,
-    recommendedAction: `Close the content and entity gap on '${keyword}' via technical depth, third-party review/community authority, and structured comparison assets.`,
+    rationale: `Underperforming AI presence (${clientVisibility.toFixed(1)}/100) trailing ${rival} (${topCompetitorVisibility.toFixed(1)}/100, gap ${gap >= 0 ? '+' : ''}${gap.toFixed(1)} pts).`,
+    recommendedAction: `Close the content and authority gap on "${keyword}" via deeper service pages, third-party reviews, and structured comparison assets.`,
   };
 }
 
 export function runGeoAuditComputation(input) {
   const clientBrand = String(input.clientBrand || '').trim();
+  const language = String(input.language || 'en').toLowerCase().startsWith('es') ? 'es' : 'en';
   if (!clientBrand) {
     throw new Error('clientBrand is required.');
   }
 
   const seenBrands = new Set([clientBrand.toLowerCase()]);
   const competitors = [];
+  const compMetaMap = new Map();
+  if (Array.isArray(input.competitorProfiles)) {
+    for (const entry of input.competitorProfiles) {
+      const cleaned = String(entry?.name || '').trim();
+      if (!cleaned) continue;
+      const rel = entry?.relationship === 'indirect' ? 'indirect' : 'direct';
+      const cat = String(entry?.category || '').trim() || 'General';
+      compMetaMap.set(cleaned.toLowerCase(), {
+        relationship: rel,
+        category: cat,
+        url: String(entry?.url || '').trim(),
+      });
+    }
+  }
   for (const raw of Array.isArray(input.competitors) ? input.competitors : []) {
-    const cleaned = String(raw || '').trim();
+    const cleaned = String(typeof raw === 'string' ? raw : raw?.name || '').trim();
     if (cleaned && !seenBrands.has(cleaned.toLowerCase())) {
       seenBrands.add(cleaned.toLowerCase());
       competitors.push(cleaned);
+      if (!compMetaMap.has(cleaned.toLowerCase())) {
+        const rel = typeof raw === 'object' && raw?.relationship === 'indirect' ? 'indirect' : 'direct';
+        const cat = (typeof raw === 'object' && String(raw?.category || '').trim()) || 'General';
+        compMetaMap.set(cleaned.toLowerCase(), { relationship: rel, category: cat, url: '' });
+      }
     }
   }
   if (!competitors.length) {
@@ -168,7 +244,9 @@ export function runGeoAuditComputation(input) {
     const intent = VALID_INTENTS.has(rawIntent) ? rawIntent : 'commercial';
     const monthlySearchVolume = Math.max(0, Number.parseInt(item?.monthlySearchVolume ?? 0, 10) || 0);
     const topicCluster = String(item?.topicCluster || 'general').trim() || 'general';
-    keywords.push({ keyword: term, intent, monthlySearchVolume, topicCluster });
+    const sourceUrl = typeof item?.sourceUrl === 'string' && item.sourceUrl.trim() ? item.sourceUrl.trim() : null;
+    const onSite = typeof item?.onSite === 'boolean' ? item.onSite : true;
+    keywords.push({ keyword: term, intent, monthlySearchVolume, topicCluster, sourceUrl, onSite });
   }
   if (!keywords.length) {
     throw new Error('At least one keyword is required.');
@@ -298,8 +376,11 @@ export function runGeoAuditComputation(input) {
         const compKey = comp.toLowerCase();
         const compMentions = kwMentionsByBrand.get(compKey);
         const compSerp = serpByBrandForKw.get(compKey);
+        const meta = compMetaMap.get(compKey) || { relationship: 'direct', category: 'General', url: '' };
         return {
           brand: comp,
+          relationship: meta.relationship,
+          category: meta.category,
           serpRank: compSerp ? compSerp.rank : null,
           llmVisibilityScore: computeLlmVisibilityScore(compMentions),
           citedCount: compMentions.filter((m) => m.citedWithLink).length,
@@ -315,6 +396,8 @@ export function runGeoAuditComputation(input) {
     const decision = classifySwot({
       keyword: rec.keyword,
       intent: rec.intent,
+      brandName: clientBrand,
+      language,
       clientVisibility: clientLlmVisibility,
       topCompetitor: topComp ? topComp.brand : null,
       topCompetitorVisibility: topCompVis,
@@ -330,6 +413,8 @@ export function runGeoAuditComputation(input) {
       intent: rec.intent,
       topicCluster: rec.topicCluster,
       monthlySearchVolume: rec.monthlySearchVolume,
+      sourceUrl: rec.sourceUrl,
+      onSite: rec.onSite,
       clientSerpRank: clientSerp ? clientSerp.rank : null,
       clientGscClicks,
       clientGscImpressions: impressions,
@@ -349,6 +434,10 @@ export function runGeoAuditComputation(input) {
   const authorityScores = allBrands
     .map((brand) => {
       const key = brand.toLowerCase();
+      const isClient = key === clientBrand.toLowerCase();
+      const meta = isClient
+        ? { relationship: 'self', category: 'Primary Brand' }
+        : compMetaMap.get(key) || { relationship: 'direct', category: 'General' };
       const mentions = mentionsByBrand.get(key) || [];
       const serps = serpsByBrand.get(key) || [];
       const totalProbes = mentions.length;
@@ -379,7 +468,9 @@ export function runGeoAuditComputation(input) {
 
       return {
         brand,
-        isClient: key === clientBrand.toLowerCase(),
+        isClient,
+        relationship: meta.relationship,
+        category: meta.category,
         authorityIndex: roundTo(authorityIndex, 2),
         citationRate: roundTo(citationRate, 4),
         mentionRate: roundTo(mentionRate, 4),
@@ -391,7 +482,8 @@ export function runGeoAuditComputation(input) {
     })
     .sort((a, b) => b.authorityIndex - a.authorityIndex || b.citationRate - a.citationRate);
 
-  // 6. Synthesized Executive Insights
+  // 6. Synthesized Executive Insights (Localized EN / ES)
+  const isEs = language === 'es';
   const keyInsights = [];
   const clientScore = authorityScores.find((s) => s.isClient);
   if (clientScore && authorityScores.length) {
@@ -399,13 +491,17 @@ export function runGeoAuditComputation(input) {
     if (rank === 1 && authorityScores.length > 1) {
       const margin = clientScore.authorityIndex - authorityScores[1].authorityIndex;
       keyInsights.push(
-        `${clientScore.brand} leads brand authority (#1 at ${clientScore.authorityIndex.toFixed(1)}/100), ahead of ${authorityScores[1].brand} by ${margin.toFixed(1)} pts.`
+        isEs
+          ? `${clientScore.brand} lidera la autoridad en IA (#1 con ${clientScore.authorityIndex.toFixed(1)}/100), superando a ${authorityScores[1].brand} por ${margin.toFixed(1)} pts.`
+          : `${clientScore.brand} leads brand authority (#1 at ${clientScore.authorityIndex.toFixed(1)}/100), ahead of ${authorityScores[1].brand} by ${margin.toFixed(1)} pts.`
       );
     } else if (rank > 1) {
       const leader = authorityScores[0];
       const deficit = leader.authorityIndex - clientScore.authorityIndex;
       keyInsights.push(
-        `${clientScore.brand} ranks #${rank} in overall GEO authority (${clientScore.authorityIndex.toFixed(1)}/100), trailing leader ${leader.brand} (${leader.authorityIndex.toFixed(1)}/100) by ${deficit.toFixed(1)} pts.`
+        isEs
+          ? `${clientScore.brand} ocupa el puesto #${rank} en autoridad general de IA (${clientScore.authorityIndex.toFixed(1)}/100), detrás del líder ${leader.brand} (${leader.authorityIndex.toFixed(1)}/100) por ${deficit.toFixed(1)} pts.`
+          : `${clientScore.brand} ranks #${rank} in overall AI authority (${clientScore.authorityIndex.toFixed(1)}/100), trailing leader ${leader.brand} (${leader.authorityIndex.toFixed(1)}/100) by ${deficit.toFixed(1)} pts.`
       );
     }
   }
@@ -416,7 +512,9 @@ export function runGeoAuditComputation(input) {
       Math.abs(cur.visibilityGap) > Math.abs(best.visibilityGap) ? cur : best
     );
     keyInsights.push(
-      `${swotSummary.threat} Threat keyword(s) identified; sharpest deficit is '${sharpest.keyword}' (${sharpest.visibilityGap.toFixed(1)} pts vs ${sharpest.topCompetitor}).`
+      isEs
+        ? `Se detectaron ${swotSummary.threat} amenaza(s); la brecha más pronunciada está en "${sharpest.keyword}" (${sharpest.visibilityGap.toFixed(1)} pts frente a ${sharpest.topCompetitor}).`
+        : `${swotSummary.threat} Threat keyword(s) identified; sharpest gap is "${sharpest.keyword}" (${sharpest.visibilityGap.toFixed(1)} pts vs ${sharpest.topCompetitor}).`
     );
   }
 
@@ -426,13 +524,27 @@ export function runGeoAuditComputation(input) {
       cur.monthlySearchVolume > best.monthlySearchVolume ? cur : best
     );
     keyInsights.push(
-      `${swotSummary.opportunity} Opportunity keyword(s) show generative whitespace; highest-volume target is '${topOpp.keyword}' (${topOpp.monthlySearchVolume.toLocaleString('en-US')} monthly searches).`
+      isEs
+        ? `${swotSummary.opportunity} oportunidad(es) muestran espacio abierto en IA; el tema de mayor demanda es "${topOpp.keyword}" (${topOpp.monthlySearchVolume.toLocaleString('es-ES')} búsquedas/mes).`
+        : `${swotSummary.opportunity} Opportunity keyword(s) show open AI whitespace; highest-volume target is "${topOpp.keyword}" (${topOpp.monthlySearchVolume.toLocaleString('en-US')} monthly searches).`
     );
   }
 
   keyInsights.push(
-    `SWOT portfolio balance across ${keywordPositions.length} keywords: ${swotSummary.strength} Strengths, ${swotSummary.weakness} Weaknesses, ${swotSummary.opportunity} Opportunities, ${swotSummary.threat} Threats.`
+    isEs
+      ? `Balance FODA en ${keywordPositions.length} keywords: ${swotSummary.strength} Fortalezas, ${swotSummary.weakness} Debilidades, ${swotSummary.opportunity} Oportunidades y ${swotSummary.threat} Amenazas.`
+      : `SWOT portfolio balance across ${keywordPositions.length} keywords: ${swotSummary.strength} Strengths, ${swotSummary.weakness} Weaknesses, ${swotSummary.opportunity} Opportunities, ${swotSummary.threat} Threats.`
   );
+
+  const competitorProfiles = competitors.map((comp) => {
+    const meta = compMetaMap.get(comp.toLowerCase()) || { relationship: 'direct', category: 'General', url: '' };
+    return {
+      name: comp,
+      url: meta.url || '',
+      relationship: meta.relationship,
+      category: meta.category,
+    };
+  });
 
   const now = new Date().toISOString();
   return {
@@ -441,6 +553,7 @@ export function runGeoAuditComputation(input) {
     updatedAt: now,
     clientBrand,
     competitors,
+    competitorProfiles,
     enginesProbed: uniqueEngines,
     totalKeywords: keywordPositions.length,
     seed,

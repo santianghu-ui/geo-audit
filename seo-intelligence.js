@@ -202,16 +202,112 @@ async function probeLiveSiteSummary(rawUrl) {
   };
 }
 
+const COMPETITOR_CATEGORY_RULES = [
+  {
+    regex: /\b(gymboree|little\s+gym|estimulaci[oó]n|early\s+childhood|beb[eé]s?|toddlers?|montessori|after\s*school|talleres?\s+infantil|clases?\s+para\s+niñ|desarrollo\s+infantil|motor\s+skills)\b/i,
+    en: 'Early Childhood / Workshops',
+    es: 'Estimulación y Talleres',
+    indirectHint: true,
+  },
+  {
+    regex: /\b(cumpleaños|fiestas?\s+infantil|birthday|party\s+venue|sal[oó]n\s+de\s+eventos?|celebraciones?)\b/i,
+    en: 'Kids Birthday Venues',
+    es: 'Fiestas y Cumpleaños',
+    indirectHint: false,
+  },
+  {
+    regex: /\b(playground|parque\s+infantil|trampol[ií]n|jump|play\s*space|juego\s+libre|indoor\s+play|diversi[oó]n\s+infantil)\b/i,
+    en: 'Indoor Playground',
+    es: 'Parque Infantil / Playground',
+    indirectHint: false,
+  },
+  {
+    regex: /\b(caf[eé]|cafeter[ií]a|coffee|bakery|restaurante\s+familiar|brunch|family\s+caf[eé])\b/i,
+    en: 'Family Café',
+    es: 'Café Familiar',
+    indirectHint: true,
+  },
+  {
+    regex: /\b(coworking|oficinas?|workspace|desk|meeting\s+room|salas?\s+de\s+reuni[oó]n)\b/i,
+    en: 'Coworking & Offices',
+    es: 'Coworking y Oficinas',
+    indirectHint: false,
+  },
+  {
+    regex: /\b(saas|software|cloud|api|platform|crm|analytics|fintech|payments?)\b/i,
+    en: 'Software & SaaS',
+    es: 'Software y SaaS',
+    indirectHint: false,
+  },
+  {
+    regex: /\b(cl[ií]nica|m[eé]dic|salud|odontolog|wellness|spa|terapia|health)\b/i,
+    en: 'Healthcare & Wellness',
+    es: 'Salud y Bienestar',
+    indirectHint: false,
+  },
+  {
+    regex: /\b(agencia|consultor|marketing|branding|seo|agency|consulting)\b/i,
+    en: 'Agency & Consulting',
+    es: 'Agencia y Consultoría',
+    indirectHint: false,
+  },
+];
+
+function inferCompetitorMeta({ name, title, description, language = 'en', businessCategories = [] }) {
+  const isEs = String(language).toLowerCase().startsWith('es');
+  const corpus = `${name || ''} ${title || ''} ${description || ''}`;
+  const lowerCorpus = corpus.toLowerCase();
+
+  // Prefer matching one of the client's own service categories if provided
+  if (Array.isArray(businessCategories) && businessCategories.length > 0) {
+    for (let i = 0; i < businessCategories.length; i += 1) {
+      const cat = String(businessCategories[i] || '').trim();
+      if (!cat) continue;
+      const catWords = cat
+        .toLowerCase()
+        .split(/[\s/&,-]+/)
+        .filter((w) => w.length >= 4);
+      if (catWords.some((w) => lowerCorpus.includes(w))) {
+        return {
+          category: cat,
+          relationship: i === 0 ? 'direct' : 'indirect',
+        };
+      }
+    }
+  }
+
+  for (const rule of COMPETITOR_CATEGORY_RULES) {
+    if (rule.regex.test(corpus)) {
+      return {
+        category: isEs ? rule.es : rule.en,
+        relationship: rule.indirectHint ? 'indirect' : 'direct',
+      };
+    }
+  }
+
+  return {
+    category: isEs ? 'Categoría Principal' : 'Core Category',
+    relationship: 'direct',
+  };
+}
+
 /**
- * Discover official website URLs and key links for a list of competitor names.
+ * Discover official website URLs, key links, and suggested relationship/category for competitors.
  */
-export async function discoverCompetitorLinks({ competitors = [], geo = 'CO', language = 'es' }) {
+export async function discoverCompetitorLinks({
+  competitors = [],
+  geo = 'CO',
+  language = 'es',
+  businessCategories = [],
+}) {
   const cleanedList = (Array.isArray(competitors) ? competitors : [])
     .map((item) => {
-      if (typeof item === 'string') return { name: item.trim(), url: '' };
+      if (typeof item === 'string') return { name: item.trim(), url: '', relationship: '', category: '' };
       return {
         name: String(item?.name || '').trim(),
         url: String(item?.url || '').trim(),
+        relationship: item?.relationship === 'indirect' ? 'indirect' : item?.relationship === 'direct' ? 'direct' : '',
+        category: String(item?.category || '').trim(),
       };
     })
     .filter((item) => item.name.length > 0)
@@ -256,15 +352,26 @@ export async function discoverCompetitorLinks({ competitors = [], geo = 'CO', la
         }
       }
 
+      const inferred = inferCompetitorMeta({
+        name: comp.name,
+        title: resolved?.title || entity.label || '',
+        description: resolved?.description || entity.description || '',
+        language,
+        businessCategories,
+      });
+
       return {
         name: comp.name,
         url: resolved?.url || comp.url || entity.officialWebsite || '',
+        discovered: Boolean(resolved || entity.officialWebsite),
         verified: Boolean(resolved),
         title: resolved?.title || entity.label || comp.name,
         description: resolved?.description || entity.description || '',
         keyLinks: resolved?.keyLinks || [],
         wikidataQid: entity.qid,
         wikidataUrl: entity.wikidataUrl,
+        relationship: comp.relationship || inferred.relationship,
+        category: comp.category || inferred.category,
       };
     })
   );

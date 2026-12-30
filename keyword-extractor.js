@@ -881,6 +881,25 @@ export async function extractKeywordsFromSources({
         }
       };
 
+      const analyzePageHealth = (htmlBody) => {
+        const plain = String(htmlBody || '')
+          .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+          .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        const toks = tokenizeSegment(plain);
+        const loremHits = toks.filter((tok) => LOREM_IPSUM_WORDS.has(tok)).length;
+        const wordCount = toks.length;
+        let anomaly = null;
+        if (loremHits >= 3) {
+          anomaly = 'placeholder_lorem';
+        } else if (wordCount < 45) {
+          anomaly = 'thin_content';
+        }
+        return { wordCount, loremHits, anomaly };
+      };
+
       // Fetch root entry page first + discover sitemap in parallel
       const [rootResult, sitemapUrls] = await Promise.all([
         safeFetchText(entryUrl),
@@ -896,10 +915,14 @@ export async function extractKeywordsFromSources({
         `website:${resolvedRootUrl.pathname || '/'}`,
         detectedBrand
       );
-      zones.push(...rootParsed.zones);
+      const rootHealth = analyzePageHealth(rootResult.body);
+      zones.push(...rootParsed.zones.map((z) => ({ ...z, sourceUrl: rootResult.url })));
       crawledPages.push({
         url: rootResult.url,
         title: rootParsed.title || resolvedRootUrl.hostname,
+        wordCount: rootHealth.wordCount,
+        keywordCount: 0,
+        anomaly: rootHealth.anomaly,
       });
 
       if (!detectedBrand) {
@@ -945,8 +968,9 @@ export async function extractKeywordsFromSources({
                 `website:${finalUrl.pathname || '/'}`,
                 detectedBrand
               );
+              const health = analyzePageHealth(page.body);
               const links = extractInternalLinks(page.body, finalUrl);
-              return { page, finalUrl, parsed, links, depth: item.depth };
+              return { page, finalUrl, parsed, health, links, depth: item.depth };
             })
           );
 
@@ -954,11 +978,14 @@ export async function extractKeywordsFromSources({
             const res = batchResults[i];
             const targetItem = nextBatch[i][1];
             if (res.status === 'fulfilled') {
-              const { page, parsed, links, depth } = res.value;
-              zones.push(...parsed.zones);
+              const { page, parsed, health, links, depth } = res.value;
+              zones.push(...parsed.zones.map((z) => ({ ...z, sourceUrl: page.url })));
               crawledPages.push({
                 url: page.url,
                 title: parsed.title || targetItem.url.pathname,
+                wordCount: health.wordCount,
+                keywordCount: 0,
+                anomaly: health.anomaly,
               });
               if (depth < 3) {
                 for (const nextLink of links) {
@@ -1035,6 +1062,9 @@ export async function extractKeywordsFromSources({
               score: 0,
               occurrences: 0,
               sources: new Set(),
+              sourceUrls: new Set(),
+              bestSourceUrl: zone.sourceUrl || null,
+              bestSourceWeight: zone.sourceUrl ? zone.weight : 0,
               zones: new Set(),
               sampleContext: segment.slice(0, 140),
             };
@@ -1043,6 +1073,13 @@ export async function extractKeywordsFromSources({
           entry.score += contribution;
           entry.occurrences += 1;
           entry.sources.add(zone.source);
+          if (zone.sourceUrl) {
+            entry.sourceUrls.add(zone.sourceUrl);
+            if (!entry.bestSourceUrl || zone.weight > entry.bestSourceWeight) {
+              entry.bestSourceUrl = zone.sourceUrl;
+              entry.bestSourceWeight = zone.weight;
+            }
+          }
           entry.zones.add(zone.zone);
           if (zone.weight >= 3 && entry.sampleContext.length < segment.length) {
             entry.sampleContext = segment.slice(0, 140);
@@ -1065,6 +1102,9 @@ export async function extractKeywordsFromSources({
             score: 0,
             occurrences: 0,
             sources: new Set(),
+            sourceUrls: new Set(),
+            bestSourceUrl: zone.sourceUrl || null,
+            bestSourceWeight: zone.sourceUrl ? zone.weight : 0,
             zones: new Set(),
             sampleContext: zone.text.slice(0, 140),
           };
@@ -1073,6 +1113,10 @@ export async function extractKeywordsFromSources({
         entry.score += zone.weight * 0.7;
         entry.occurrences += 1;
         entry.sources.add(zone.source);
+        if (zone.sourceUrl) {
+          entry.sourceUrls.add(zone.sourceUrl);
+          if (!entry.bestSourceUrl) entry.bestSourceUrl = zone.sourceUrl;
+        }
         entry.zones.add(zone.zone);
       }
     }
@@ -1106,6 +1150,27 @@ export async function extractKeywordsFromSources({
     selected.push(item);
   }
 
+  // Count how many selected keywords appeared on each crawled URL
+  const kwCountByUrl = new Map();
+  for (const item of selected) {
+    for (const u of item.sourceUrls || []) {
+      kwCountByUrl.set(u, (kwCountByUrl.get(u) || 0) + 1);
+    }
+  }
+  for (const page of crawledPages) {
+    page.keywordCount = kwCountByUrl.get(page.url) || 0;
+  }
+
+  const flaggedAnomalies = crawledPages
+    .filter((p) => Boolean(p.anomaly))
+    .map((p) => ({
+      url: p.url,
+      title: p.title,
+      anomalyType: p.anomaly,
+      wordCount: p.wordCount,
+    }))
+    .slice(0, 8);
+
   const maxScore = selected[0]?.totalScore || 1;
   const brandLower = detectedBrand.toLowerCase();
 
@@ -1125,6 +1190,8 @@ export async function extractKeywordsFromSources({
       relevanceScore,
       occurrences: item.occurrences,
       sources: [...item.sources].slice(0, 4),
+      sourceUrl: item.bestSourceUrl || null,
+      onSite: true,
       sampleContext: item.sampleContext,
     };
   });
@@ -1132,6 +1199,7 @@ export async function extractKeywordsFromSources({
   return {
     detectedBrand: detectedBrand || null,
     crawledPages,
+    flaggedAnomalies,
     discoveredLinksCount,
     sitemapUrlsCount,
     analyzedAssets,

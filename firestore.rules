@@ -103,6 +103,24 @@ service cloud.firestore {
         && (!('reachable' in summary) || summary.reachable is bool);
     }
 
+    function isValidIndustrySnapshot(snap) {
+      return snap is map
+        && snap.keys().hasOnly([
+          'primaryIndustry',
+          'subCategories',
+          'topCrawledPages',
+          'flaggedAnomalies',
+          'siteKeywordCount',
+          'gapKeywordCount'
+        ])
+        && (!('primaryIndustry' in snap) || (snap.primaryIndustry is string && snap.primaryIndustry.size() <= 160))
+        && (!('subCategories' in snap) || (snap.subCategories is list && snap.subCategories.size() <= 8))
+        && (!('topCrawledPages' in snap) || (snap.topCrawledPages is list && snap.topCrawledPages.size() <= 15))
+        && (!('flaggedAnomalies' in snap) || (snap.flaggedAnomalies is list && snap.flaggedAnomalies.size() <= 15))
+        && (!('siteKeywordCount' in snap) || (snap.siteKeywordCount is int && snap.siteKeywordCount >= 0 && snap.siteKeywordCount <= 200))
+        && (!('gapKeywordCount' in snap) || (snap.gapKeywordCount is int && snap.gapKeywordCount >= 0 && snap.gapKeywordCount <= 200));
+    }
+
     function isValidBusinessContext(ctx) {
       return ctx is map
         && ctx.keys().hasOnly([
@@ -189,11 +207,13 @@ service cloud.firestore {
           'title',
           'clientBrand',
           'competitors',
+          'competitorProfiles',
           'enginesProbed',
           'totalKeywords',
           'seed',
           'notes',
           'swotSummary',
+          'industrySnapshot',
           'authorityScores',
           'keywordPositions',
           'keyInsights',
@@ -206,11 +226,13 @@ service cloud.firestore {
         && isNonEmptyString(data.title, 160)
         && isNonEmptyString(data.clientBrand, 100)
         && data.competitors is list && data.competitors.size() >= 1 && data.competitors.size() <= 10
+        && (!('competitorProfiles' in data) || (data.competitorProfiles is list && data.competitorProfiles.size() <= 10))
         && data.enginesProbed is list && data.enginesProbed.size() >= 1 && data.enginesProbed.size() <= 4
         && data.totalKeywords is int && data.totalKeywords >= 1 && data.totalKeywords <= 100
         && data.seed is int
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000))
         && isValidSwotSummary(data.swotSummary)
+        && (!('industrySnapshot' in data) || isValidIndustrySnapshot(data.industrySnapshot))
         && data.authorityScores is list && data.authorityScores.size() >= 1 && data.authorityScores.size() <= 11
         && data.keywordPositions is list && data.keywordPositions.size() >= 1 && data.keywordPositions.size() <= 100
         && data.keyInsights is list && data.keyInsights.size() <= 10
@@ -307,6 +329,7 @@ service cloud.firestore {
           'marketGeo',
           'language',
           'competitors',
+          'competitorProfiles',
           'enginesProbed',
           'totalKeywords',
           'seed',
@@ -315,6 +338,7 @@ service cloud.firestore {
           'notes',
           'swotSummary',
           'seoSummary',
+          'industrySnapshot',
           'authorityScores',
           'keywordPositions',
           'keyInsights',
@@ -329,6 +353,7 @@ service cloud.firestore {
         && (!('marketGeo' in data) || (data.marketGeo is string && data.marketGeo.size() <= 8))
         && isValidLanguage(data.language)
         && data.competitors is list && data.competitors.size() >= 1 && data.competitors.size() <= 10
+        && (!('competitorProfiles' in data) || (data.competitorProfiles is list && data.competitorProfiles.size() <= 10))
         && data.enginesProbed is list && data.enginesProbed.size() >= 1 && data.enginesProbed.size() <= 4
         && data.totalKeywords is int && data.totalKeywords >= 1 && data.totalKeywords <= 100
         && data.seed is int
@@ -337,6 +362,7 @@ service cloud.firestore {
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000))
         && isValidSwotSummary(data.swotSummary)
         && (!('seoSummary' in data) || isValidSeoSummary(data.seoSummary))
+        && (!('industrySnapshot' in data) || isValidIndustrySnapshot(data.industrySnapshot))
         && data.authorityScores is list && data.authorityScores.size() >= 1 && data.authorityScores.size() <= 11
         && data.keywordPositions is list && data.keywordPositions.size() >= 1 && data.keywordPositions.size() <= 100
         && data.keyInsights is list && data.keyInsights.size() <= 10
@@ -426,10 +452,12 @@ service cloud.firestore {
           'workspaceId',
           'clientBrand',
           'competitors',
+          'competitorProfiles',
           'enginesProbed',
           'totalKeywords',
           'seed',
           'swotSummary',
+          'industrySnapshot',
           'authorityScores',
           'keywordPositions',
           'keyInsights',
@@ -489,6 +517,7 @@ service cloud.firestore {
           'marketGeo',
           'language',
           'competitors',
+          'competitorProfiles',
           'enginesProbed',
           'totalKeywords',
           'seed',
@@ -496,6 +525,7 @@ service cloud.firestore {
           'planAtRun',
           'swotSummary',
           'seoSummary',
+          'industrySnapshot',
           'authorityScores',
           'keywordPositions',
           'keyInsights',

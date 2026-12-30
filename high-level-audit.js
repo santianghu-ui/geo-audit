@@ -76,12 +76,16 @@ function classifyValidationBucket({
   brandStems,
   primaryBrand,
   businessTokens,
+  language = 'en',
 }) {
+  const isEs = String(language).toLowerCase().startsWith('es');
   if (isProprietaryTerm(keyword, brandStems, primaryBrand)) {
     return {
       validationCategory: 'proprietary',
       recommendedKeep: false,
-      validationReason: `Proprietary client term linked to "${primaryBrand || brandStems[0] || 'the client'}". Exclude for a pure non-branded category benchmark, or keep to report branded visibility.`,
+      validationReason: isEs
+        ? `Término propietario vinculado a "${primaryBrand || brandStems[0] || 'el cliente'}". Exclúyelo para un benchmark de categoría sin sesgo de marca, o actívalo para reportar visibilidad de marca.`
+        : `Proprietary client term linked to "${primaryBrand || brandStems[0] || 'the client'}". Exclude for a pure non-branded category benchmark, or keep to report branded visibility.`,
     };
   }
 
@@ -92,8 +96,12 @@ function classifyValidationBucket({
       recommendedKeep: true,
       validationReason:
         sourceType === 'search_suggest'
-          ? 'Live Google Search query reflecting how prospective buyers search for the client’s core services.'
-          : 'High-signal category topic discovered on a competitor website.',
+          ? isEs
+            ? 'Consulta real de Google Search que refleja cómo buscan los compradores los servicios principales del cliente.'
+            : 'Live Google Search query reflecting how prospective buyers search for the client’s core services.'
+          : isEs
+            ? 'Tema de categoría de alta señal detectado en el sitio web de un competidor.'
+            : 'High-signal category topic discovered on a competitor website.',
     };
   }
 
@@ -111,7 +119,6 @@ function classifyValidationBucket({
       (s) =>
         s.startsWith('website:') &&
         (EDITORIAL_PATH_HINTS.some((hint) => s.toLowerCase().includes(hint)) ||
-          // Long WordPress blog post slugs with 3+ hyphens
           (s.split('-').length >= 4 && !s.includes('precio') && !s.includes('servicio') && !s.includes('product')))
     );
 
@@ -120,8 +127,12 @@ function classifyValidationBucket({
       validationCategory: 'core_service',
       recommendedKeep: true,
       validationReason: overlapsBusiness
-        ? 'Directly aligns with the client’s stated products, services, or target audience.'
-        : 'Strong commercial/service intent extracted from the client’s core product pages.',
+        ? isEs
+          ? 'Se alinea directamente con los productos, servicios o público objetivo documentados del cliente.'
+          : 'Directly aligns with the client’s stated products, services, or target audience.'
+        : isEs
+          ? 'Fuerte intención comercial/de servicio extraída de las páginas principales del cliente.'
+          : 'Strong commercial/service intent extracted from the client’s core product pages.',
     };
   }
 
@@ -130,15 +141,21 @@ function classifyValidationBucket({
       validationCategory: 'off_topic',
       recommendedKeep: false,
       validationReason: onlyEditorialSources
-        ? 'Extracted from blog/editorial content rather than service pages. Confirm against the client’s scope or exclude.'
-        : 'Does not clearly match the client’s core services or products from the discovery brief. Confirm if relevant or exclude.',
+        ? isEs
+          ? 'Extraído de contenido de blog/editorial en lugar de páginas de servicio. Confírmalo frente al alcance del cliente o exclúyelo.'
+          : 'Extracted from blog/editorial content rather than service pages. Confirm against the client’s scope or exclude.'
+        : isEs
+          ? 'No coincide claramente con los servicios principales del brief de descubrimiento. Confirma si es relevante o exclúyelo.'
+          : 'Does not clearly match the client’s core services or products from the discovery brief. Confirm if relevant or exclude.',
     };
   }
 
   return {
     validationCategory: 'core_service',
     recommendedKeep: true,
-    validationReason: 'Relevant topic extracted from the client’s primary site and brand assets.',
+    validationReason: isEs
+      ? 'Tema relevante extraído del sitio web principal y activos del cliente.'
+      : 'Relevant topic extracted from the client’s primary site and brand assets.',
   };
 }
 
@@ -147,7 +164,7 @@ function classifyValidationBucket({
  * 1. Full-site BFS + sitemap crawl on client website & brand assets
  * 2. Optional light scan on verified competitor URLs for competitive gap keywords
  * 3. Live Google Autocomplete expansion from business services in target market
- * 4. Automatic tagging into core_service, proprietary, and off_topic for human validation
+ * 4. Automatic tagging into core_service, proprietary, and off_topic for consultant validation
  */
 export async function runHighLevelKeywordAudit({
   clientBrand = '',
@@ -255,14 +272,27 @@ export async function runHighLevelKeywordAudit({
       brandStems,
       primaryBrand: effectiveBrand,
       businessTokens,
+      language,
     });
 
     auditedKeywords.push({
       ...item,
       sourceType,
+      sourceUrl: item.sourceUrl || null,
+      onSite: true,
+      isGap: false,
+      bucketReason: validation.validationReason,
       ...validation,
     });
   }
+
+  const isEs = String(language || 'en').toLowerCase().startsWith('es');
+  const siteCorpusText = [
+    ...clientExtract.crawledPages.map((p) => `${p.title || ''} ${p.url || ''}`),
+    ...clientExtract.keywords.map((k) => `${k.keyword} ${k.sampleContext || ''}`),
+  ]
+    .join(' ')
+    .toLowerCase();
 
   // Add real Google Search Suggest expansions for core services
   for (const batch of suggestBatches) {
@@ -271,6 +301,14 @@ export async function runHighLevelKeywordAudit({
       if (!cleaned || seen.has(cleaned)) continue;
       if (isProprietaryTerm(cleaned, brandStems, effectiveBrand)) continue;
       seen.add(cleaned);
+      const alreadyOnSite = siteCorpusText.includes(cleaned);
+      const reason = alreadyOnSite
+        ? isEs
+          ? 'Consulta real de Google que ya se refleja parcialmente en el sitio web del cliente.'
+          : 'Live Google Search query already partially reflected on the client’s website.'
+        : isEs
+          ? 'Consulta comercial real en Google ausente en el sitio actual del cliente (brecha recomendada).'
+          : 'High-intent Google Search query not yet found on the client’s live site (recommended gap).';
       auditedKeywords.push({
         keyword: cleaned,
         intent: 'commercial',
@@ -279,11 +317,15 @@ export async function runHighLevelKeywordAudit({
         relevanceScore: 86,
         occurrences: 1,
         sources: ['google-suggest'],
-        sampleContext: 'Live Google Search Suggest query',
+        sourceUrl: `https://www.google.com/search?q=${encodeURIComponent(cleaned)}`,
+        onSite: alreadyOnSite,
+        isGap: !alreadyOnSite,
+        sampleContext: isEs ? 'Sugerencia real de Google' : 'Live Google Search Suggest query',
         sourceType: 'search_suggest',
         validationCategory: 'core_service',
         recommendedKeep: true,
-        validationReason: 'Live Google Search suggestion reflecting how buyers search for the client’s offering.',
+        validationReason: reason,
+        bucketReason: reason,
       });
     }
   }
@@ -292,6 +334,7 @@ export async function runHighLevelKeywordAudit({
   for (const compOutcome of compExtracts) {
     if (compOutcome.status !== 'fulfilled') continue;
     const { compName, res } = compOutcome.value;
+    const compObj = verifiedCompetitors.find((c) => c.name === compName);
     const compStems = buildBrandStems(compName, res.detectedBrand, '');
     for (const item of res.keywords.slice(0, 4)) {
       const key = item.keyword.toLowerCase();
@@ -299,31 +342,97 @@ export async function runHighLevelKeywordAudit({
       if (isProprietaryTerm(key, compStems, compName)) continue;
       if (isProprietaryTerm(key, brandStems, effectiveBrand)) continue;
       seen.add(key);
+      const alreadyOnSite = siteCorpusText.includes(key);
+      const reason = alreadyOnSite
+        ? isEs
+          ? `Tema de categoría compartido con ${compName} y presente en el sitio del cliente.`
+          : `Shared category topic also surfaced on competitor ${compName}'s site.`
+        : isEs
+          ? `Brecha de categoría detectada en ${compName} que aún no cubre el sitio del cliente.`
+          : `Category gap found on competitor ${compName}'s website missing from the client’s site.`;
       auditedKeywords.push({
         ...item,
         sources: [`competitor:${compName}`],
+        sourceUrl: item.sourceUrl || compObj?.url || null,
+        onSite: alreadyOnSite,
+        isGap: !alreadyOnSite,
         sourceType: 'competitor_gap',
         validationCategory: 'core_service',
         recommendedKeep: true,
-        validationReason: `Category topic surfaced on competitor ${compName}'s website.`,
+        validationReason: reason,
+        bucketReason: reason,
       });
     }
   }
 
+  // Detect primary industry & sub-categories for the Industry Snapshot panel
+  const fullCorpus = `${effectiveBrand} ${businessText} ${siteCorpusText}`;
+  const subCategories = [];
+  const subCategoryRules = [
+    { re: /\b(playground|parque\s+infantil|juego\s+libre|indoor\s+play|niñ[oa]s?)\b/i, en: 'Indoor Playground', es: 'Parque Infantil / Playground' },
+    { re: /\b(cumpleaños|fiestas?|celebraciones?|birthday|party\s+rooms?)\b/i, en: 'Kids Birthday Venues', es: 'Fiestas y Cumpleaños' },
+    { re: /\b(estimulaci[oó]n|beb[eé]s?|after\s*school|talleres?|workshops?|clases?\s+para\s+niñ|vacacional)/i, en: 'Early Childhood / Workshops', es: 'Estimulación y Talleres' },
+    { re: /\b(caf[eé]|cafeter[ií]a|coffee|bakery|snacks?|brunch|restaurante)\b/i, en: 'Family Café', es: 'Café Familiar' },
+    { re: /\b(coworking|oficinas?\s+privadas?|salas?\s+de\s+reuni[oó]n|workspace)\b/i, en: 'Coworking & Offices', es: 'Coworking y Oficinas' },
+    { re: /\b(saas|software|cloud|api|plataforma|crm|automatizaci[oó]n)\b/i, en: 'Software & SaaS', es: 'Software y SaaS' },
+    { re: /\b(cl[ií]nica|m[eé]dic|salud|odontolog|terapia|bienestar|wellness)\b/i, en: 'Healthcare & Wellness', es: 'Salud y Bienestar' },
+    { re: /\b(tienda|ecommerce|env[ií]os?|cat[aá]logo|comprar)\b/i, en: 'E-commerce & Retail', es: 'Comercio Electrónico' },
+    { re: /\b(agencia|consultor[ií]a|marketing|branding|estrategia)\b/i, en: 'Consulting & Agency', es: 'Consultoría y Agencia' },
+  ];
+  for (const r of subCategoryRules) {
+    if (r.re.test(fullCorpus)) {
+      subCategories.push(isEs ? r.es : r.en);
+    }
+  }
+  const hasKidsVertical = subCategories.some((c) =>
+    /playground|parque|cumpleaños|birthday|estimulaci|early childhood/i.test(c)
+  );
+  const primaryIndustry = hasKidsVertical
+    ? isEs
+      ? 'Entretenimiento Infantil, Eventos y Aprendizaje Temprano'
+      : 'Children’s Entertainment, Events & Early Learning'
+    : subCategories[0] || (isEs ? 'Servicios Comerciales y Locales' : 'Commercial & Local Services');
+
+  const topCrawledPages = [...(clientExtract.crawledPages || [])]
+    .sort((a, b) => (b.keywordCount || 0) - (a.keywordCount || 0) || (b.wordCount || 0) - (a.wordCount || 0))
+    .slice(0, 8)
+    .map((p) => ({
+      url: p.url,
+      title: String(p.title || p.url).slice(0, 120),
+      keywordCount: Number(p.keywordCount || 0),
+      wordCount: Number(p.wordCount || 0),
+    }));
+
+  const flaggedAnomalies = (clientExtract.flaggedAnomalies || []).slice(0, 8);
+  const finalKeywords = auditedKeywords.slice(0, 40);
+  const siteKeywordCount = finalKeywords.filter((k) => k.onSite).length;
+  const gapKeywordCount = finalKeywords.filter((k) => k.isGap).length;
+
   const summary = {
-    coreService: auditedKeywords.filter((k) => k.validationCategory === 'core_service').length,
-    proprietary: auditedKeywords.filter((k) => k.validationCategory === 'proprietary').length,
-    offTopic: auditedKeywords.filter((k) => k.validationCategory === 'off_topic').length,
+    coreService: finalKeywords.filter((k) => k.validationCategory === 'core_service').length,
+    proprietary: finalKeywords.filter((k) => k.validationCategory === 'proprietary').length,
+    offTopic: finalKeywords.filter((k) => k.validationCategory === 'off_topic').length,
+    onSiteCount: siteKeywordCount,
+    gapCount: gapKeywordCount,
   };
 
   return {
     detectedBrand: effectiveBrand || null,
     crawledPages: clientExtract.crawledPages,
+    flaggedAnomalies,
+    industrySnapshot: {
+      primaryIndustry,
+      subCategories: subCategories.slice(0, 5),
+      topCrawledPages,
+      flaggedAnomalies,
+      siteKeywordCount,
+      gapKeywordCount,
+    },
     discoveredLinksCount: clientExtract.discoveredLinksCount,
     sitemapUrlsCount: clientExtract.sitemapUrlsCount,
     analyzedAssets: clientExtract.analyzedAssets,
     warnings: clientExtract.warnings,
     summary,
-    keywords: auditedKeywords.slice(0, 40),
+    keywords: finalKeywords,
   };
 }

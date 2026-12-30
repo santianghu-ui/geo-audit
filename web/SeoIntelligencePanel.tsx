@@ -1,19 +1,24 @@
 import { useState } from 'react';
 import {
+  ArrowUpRight,
   BookOpen,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Copy,
+  Database,
   ExternalLink,
   Globe,
+  Search,
   ShieldCheck,
+  Sparkles,
   TrendingUp,
   XCircle,
 } from 'lucide-react';
 import type { TranslationDict } from './i18n';
 import type {
+  BrandAuthorityScore,
   SeoEnrichmentResponse,
   TechnicalGeoAuditItem,
   WikidataEntityInfo,
@@ -22,6 +27,7 @@ import type {
 interface SeoIntelligencePanelProps {
   seoData: SeoEnrichmentResponse;
   t: TranslationDict;
+  clientAuthority?: BrandAuthorityScore | null;
 }
 
 interface RemediationCard {
@@ -169,7 +175,7 @@ function buildClientGuide(
   return cards;
 }
 
-export function SeoIntelligencePanel({ seoData, t }: SeoIntelligencePanelProps) {
+export function SeoIntelligencePanel({ seoData, t, clientAuthority }: SeoIntelligencePanelProps) {
   const { trends, knowledgeGraph, technicalAudit } = seoData;
   const [guideOpen, setGuideOpen] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -180,10 +186,149 @@ export function SeoIntelligencePanel({ seoData, t }: SeoIntelligencePanelProps) 
     window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
   };
 
+  const clientSite = technicalAudit.find((s) => s.isClient);
+  const clientEntity = knowledgeGraph.find(
+    (kg) => kg.isClient || (clientSite && kg.brand.toLowerCase() === clientSite.brand.toLowerCase())
+  );
+
+  const jumpToCard = (anchorId: string) => {
+    setGuideOpen(true);
+    window.setTimeout(() => {
+      const el = document.getElementById(anchorId);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+  };
+
+  const botsEntries = clientSite ? Object.entries(clientSite.aiBots) : [];
+  const botsAllowed = botsEntries.filter(([, s]) => s === 'allowed').length;
+  const botsTotal = botsEntries.length || 5;
+  const hasSchema = Boolean(clientSite && clientSite.schemaTypes.length > 0);
+  const hasWikidata = Boolean(clientEntity?.found);
+  const crawlStatus: 'strong' | 'needs_work' | 'missing' = !clientSite?.reachable
+    ? 'missing'
+    : botsAllowed >= botsTotal && clientSite.hasLlmsTxt && clientSite.hasSitemap
+      ? 'strong'
+      : botsAllowed > 0
+        ? 'needs_work'
+        : 'missing';
+  const schemaStatus: 'strong' | 'needs_work' | 'missing' =
+    hasSchema && hasWikidata ? 'strong' : hasSchema || hasWikidata ? 'needs_work' : 'missing';
+  const serpScore = clientAuthority?.serpVisibilityScore ?? 0;
+  const demandStatus: 'strong' | 'needs_work' | 'missing' =
+    serpScore >= 60 ? 'strong' : trends.keywordSignals.length > 0 ? 'needs_work' : 'missing';
+  const mentionPct = (clientAuthority?.mentionRate ?? 0) * 100;
+  const citationPct = (clientAuthority?.citationRate ?? 0) * 100;
+  const mentionsStatus: 'strong' | 'needs_work' | 'missing' =
+    citationPct >= 35 || mentionPct >= 60 ? 'strong' : mentionPct >= 25 ? 'needs_work' : 'missing';
+
+  const aiPillars = [
+    {
+      key: 'crawl',
+      icon: Globe,
+      title: t.seoPanel.aiSources.pillars.crawl.title,
+      desc: t.seoPanel.aiSources.pillars.crawl.desc,
+      status: crawlStatus,
+      metric: `${botsAllowed}/${botsTotal} bots · ${clientSite?.hasLlmsTxt ? '/llms.txt' : 'no /llms.txt'} · ${clientSite?.hasSitemap ? 'sitemap' : 'no sitemap'}`,
+      targetId: !clientSite?.reachable
+        ? 'studio-fix-unreachable'
+        : botsAllowed < botsTotal
+          ? 'studio-fix-ai-bots'
+          : !clientSite?.hasLlmsTxt
+            ? 'studio-fix-llms-txt'
+            : 'studio-fix-sitemap',
+    },
+    {
+      key: 'schema',
+      icon: Database,
+      title: t.seoPanel.aiSources.pillars.schema.title,
+      desc: t.seoPanel.aiSources.pillars.schema.desc,
+      status: schemaStatus,
+      metric: `${hasSchema ? 'JSON-LD' : t.seoPanel.noSchema} · ${hasWikidata ? `Wikidata ${clientEntity?.qid}` : t.seoPanel.noEntity}`,
+      targetId: !hasSchema ? 'studio-fix-schema' : 'studio-fix-wikidata',
+    },
+    {
+      key: 'demand',
+      icon: Search,
+      title: t.seoPanel.aiSources.pillars.demand.title,
+      desc: t.seoPanel.aiSources.pillars.demand.desc,
+      status: demandStatus,
+      metric: `SERP ${serpScore.toFixed(0)}/100 · ${trends.keywordSignals.length} Trends`,
+      targetId: 'studio-trends-section',
+    },
+    {
+      key: 'mentions',
+      icon: Sparkles,
+      title: t.seoPanel.aiSources.pillars.mentions.title,
+      desc: t.seoPanel.aiSources.pillars.mentions.desc,
+      status: mentionsStatus,
+      metric: `${mentionPct.toFixed(0)}% mentions · ${citationPct.toFixed(0)}% citations`,
+      targetId: 'studio-swot-section',
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Google Trends & Live Search Demand */}
+      {/* How AI Engines Source This Brand (4-Pillar Attribution) */}
       <section className="apple-card p-6">
+        <h2 className="text-[16px] font-semibold text-[#1D1D1F]">{t.seoPanel.aiSources.title}</h2>
+        <p className="mt-0.5 text-[12px] text-[#6E6E73]">{t.seoPanel.aiSources.subtitle}</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {aiPillars.map((pillar) => {
+            const Icon = pillar.icon;
+            const badgeCls =
+              pillar.status === 'strong'
+                ? 'bg-[#34C759]/14 text-[#1D7A34]'
+                : pillar.status === 'needs_work'
+                  ? 'bg-[#FF9F0A]/15 text-[#9A4E00]'
+                  : 'bg-[#FF3B30]/12 text-[#C81E1E]';
+            const badgeLabel =
+              pillar.status === 'strong'
+                ? t.seoPanel.aiSources.strong
+                : pillar.status === 'needs_work'
+                  ? t.seoPanel.aiSources.needsWork
+                  : t.seoPanel.aiSources.actionNeeded;
+            return (
+              <div
+                key={pillar.key}
+                className="flex flex-col justify-between rounded-2xl bg-[#FAFAFC] p-4 ring-1 ring-black/[0.05]"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-white text-[#0071E3] ring-1 ring-black/[0.06]">
+                        <Icon className="h-3.5 w-3.5" />
+                      </span>
+                      <h3 className="text-[13px] font-semibold text-[#1D1D1F]">{pillar.title}</h3>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${badgeCls}`}
+                    >
+                      {badgeLabel}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-[12px] leading-relaxed text-[#6E6E73]">{pillar.desc}</p>
+                </div>
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-black/[0.05] pt-2.5">
+                  <span className="truncate text-[11px] font-medium text-[#86868B] tabular-nums">
+                    {pillar.metric}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => jumpToCard(pillar.targetId)}
+                    className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-[#0071E3] hover:underline"
+                  >
+                    {t.seoPanel.aiSources.viewFix}
+                    <ArrowUpRight className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Google Trends & Live Search Demand */}
+      <section id="studio-trends-section" className="apple-card p-6 scroll-mt-24">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
@@ -470,7 +615,8 @@ export function SeoIntelligencePanel({ seoData, t }: SeoIntelligencePanelProps) 
                               return (
                                 <div
                                   key={card.id}
-                                  className="rounded-2xl bg-white p-4 ring-1 ring-black/[0.06]"
+                                  id={`studio-fix-${card.id}`}
+                                  className="rounded-2xl bg-white p-4 ring-1 ring-black/[0.06] scroll-mt-24"
                                 >
                                   <div className="flex flex-wrap items-start justify-between gap-2">
                                     <div className="flex items-center gap-2.5">

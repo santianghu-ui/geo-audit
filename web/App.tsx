@@ -12,6 +12,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import {
+  AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
   Check,
@@ -22,6 +23,8 @@ import {
   Download,
   ExternalLink,
   Globe,
+  Layers,
+  Link2,
   RotateCcw,
   Search,
   Trash2,
@@ -58,6 +61,7 @@ import type {
   BusinessContext,
   CompetitorProfile,
   HighLevelAuditResponse,
+  IndustrySnapshot,
   KeywordInput,
   LLMEngine,
   SearchIntent,
@@ -199,6 +203,7 @@ export default function App() {
 
   // Report filter state
   const [swotFilter, setSwotFilter] = useState<SwotCategory | 'all'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedKeyword, setExpandedKeyword] = useState<string | null>(null);
   const [copiedMd, setCopiedMd] = useState(false);
@@ -208,6 +213,33 @@ export default function App() {
   // Persisted Firestore collections
   const [savedAudits, setSavedAudits] = useState<AuditRunDoc[]>([]);
   const [savedWorkspaces, setSavedWorkspaces] = useState<AuditWorkspaceDoc[]>([]);
+
+  const suggestedCategories = useMemo(() => {
+    const set = new Set<string>();
+    const combined = `${clientBrand} ${websiteUrl} ${businessContext.productsServices} ${businessContext.differentiators}`.toLowerCase();
+    for (const part of businessContext.productsServices.split(/[,;\n·]+/)) {
+      const cleaned = part.trim();
+      if (cleaned.length >= 3 && cleaned.length <= 36) set.add(cleaned);
+    }
+    if (/play|parque|niñ|kid|nidho|fiesta|cumple|taller|estimulaci/i.test(combined)) {
+      (uiLang === 'es'
+        ? ['Parque Infantil / Playground', 'Fiestas y Cumpleaños', 'Estimulación y Talleres', 'Café Familiar']
+        : ['Indoor Playground', 'Kids Birthday Venues', 'Early Childhood / Workshops', 'Family Café']
+      ).forEach((c) => set.add(c));
+    } else if (/cowork|oficina|workspace/i.test(combined)) {
+      (uiLang === 'es'
+        ? ['Coworking', 'Oficinas Privadas', 'Salas de Eventos']
+        : ['Coworking', 'Private Offices', 'Event Spaces']
+      ).forEach((c) => set.add(c));
+    }
+    if (set.size === 0) {
+      (uiLang === 'es'
+        ? ['Servicio Principal', 'Alternativa de Nicho', 'Competidor Local']
+        : ['Core Service', 'Niche Alternative', 'Local Competitor']
+      ).forEach((c) => set.add(c));
+    }
+    return [...set].slice(0, 6);
+  }, [clientBrand, websiteUrl, businessContext.productsServices, businessContext.differentiators, uiLang]);
 
   const handleUiLanguageChange = (nextLang: UiLanguage) => {
     const prevGoals = TRANSLATIONS[uiLang].step3.goals as readonly string[];
@@ -309,18 +341,10 @@ export default function App() {
     setMaxPages(15);
     setCompetitors([
       {
-        name: 'Compensar',
-        url: '',
-        verified: false,
-        title: 'Compensar',
-        description: '',
-        keyLinks: [],
-        wikidataQid: null,
-        wikidataUrl: null,
-      },
-      {
         name: 'Divercity',
         url: '',
+        relationship: 'direct',
+        category: uiLang === 'es' ? 'Parque Infantil / Playground' : 'Indoor Playground',
         verified: false,
         title: 'Divercity',
         description: '',
@@ -329,10 +353,24 @@ export default function App() {
         wikidataUrl: null,
       },
       {
-        name: 'Mundo Aventura',
+        name: 'Gymboree',
         url: '',
+        relationship: 'indirect',
+        category: uiLang === 'es' ? 'Estimulación y Talleres' : 'Early Childhood / Workshops',
         verified: false,
-        title: 'Mundo Aventura',
+        title: 'Gymboree',
+        description: '',
+        keyLinks: [],
+        wikidataQid: null,
+        wikidataUrl: null,
+      },
+      {
+        name: 'Compensar',
+        url: '',
+        relationship: 'indirect',
+        category: uiLang === 'es' ? 'Fiestas y Cumpleaños' : 'Kids Birthday Venues',
+        verified: false,
+        title: 'Compensar',
         description: '',
         keyLinks: [],
         wikidataQid: null,
@@ -364,7 +402,12 @@ export default function App() {
         fetch('/api/competitors/discover', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ competitors: list, geo, language }),
+          body: JSON.stringify({
+            competitors: list,
+            businessCategories: suggestedCategories,
+            geo,
+            language,
+          }),
         }),
         sleep(2200),
       ]);
@@ -375,7 +418,18 @@ export default function App() {
       if (!response.ok || !payload.competitors) {
         throw new Error(payload.error || 'Could not resolve competitor websites.');
       }
-      setCompetitors(payload.competitors);
+      setCompetitors((prev) =>
+        payload.competitors!.map((discovered) => {
+          const existing = prev.find(
+            (p) => p.name.toLowerCase() === discovered.name.toLowerCase()
+          );
+          return {
+            ...discovered,
+            relationship: existing?.relationship || discovered.relationship || 'direct',
+            category: existing?.category?.trim() ? existing.category : discovered.category || '',
+          };
+        })
+      );
       const verifiedCount = payload.competitors.filter((c) => c.verified).length;
       setStatusMessage(t.messages.verifiedCompetitors(verifiedCount, payload.competitors.length));
     } catch (err: unknown) {
@@ -439,17 +493,26 @@ export default function App() {
   const handleGenerateFinalReport = async () => {
     const approvedKeywords: KeywordInput[] = candidates
       .filter((c) => selectedKeywords.has(c.keyword))
-      .map(({ keyword, intent, monthlySearchVolume, topicCluster }) => ({
+      .map(({ keyword, intent, monthlySearchVolume, topicCluster, sourceUrl, onSite, isGap }) => ({
         keyword,
         intent,
         monthlySearchVolume,
         topicCluster,
+        sourceUrl: sourceUrl ?? null,
+        onSite: onSite !== false && !isGap,
       }));
 
     if (!approvedKeywords.length) {
       setErrorMessage(t.messages.selectKeywordError);
       return;
     }
+
+    const competitorProfiles = competitors.map((c) => ({
+      name: c.name,
+      url: c.url || '',
+      relationship: c.relationship === 'indirect' ? ('indirect' as const) : ('direct' as const),
+      category: c.category?.trim() || 'General',
+    }));
 
     setErrorMessage(null);
     setTransitionStage({
@@ -467,8 +530,10 @@ export default function App() {
           body: JSON.stringify({
             clientBrand: clientBrand.trim(),
             competitors: compNames,
+            competitorProfiles,
             engines: selectedEngines,
             keywords: approvedKeywords,
+            language: uiLang,
             strongThreshold: 60,
             weakThreshold: 35,
             seed: 42,
@@ -499,10 +564,23 @@ export default function App() {
         seoPayload = (await seoRes.json()) as SeoEnrichmentResponse;
       }
 
-      setReport(auditPayload);
+      const finalSnapshot: IndustrySnapshot | undefined = highLevelAudit?.industrySnapshot
+        ? {
+            ...highLevelAudit.industrySnapshot,
+            siteKeywordCount: approvedKeywords.filter((k) => k.onSite !== false).length,
+            gapKeywordCount: approvedKeywords.filter((k) => k.onSite === false).length,
+          }
+        : undefined;
+
+      setReport({
+        ...auditPayload,
+        competitorProfiles,
+        ...(finalSnapshot ? { industrySnapshot: finalSnapshot } : {}),
+      });
       setSeoData(seoPayload);
       setActiveAuditId(null);
       setSwotFilter('all');
+      setCategoryFilter('all');
       setExpandedKeyword(null);
       const contextNote = [
         businessContext.primaryGoal ? `${businessContext.primaryGoal}` : '',
@@ -579,6 +657,49 @@ export default function App() {
       const signedIn = await ensureAuthenticatedUser();
       if (!signedIn) return;
 
+      const cleanCompetitorProfiles = Array.isArray(report.competitorProfiles)
+        ? report.competitorProfiles.slice(0, 10).map((c) => ({
+            name: String(c.name || '').slice(0, 100),
+            url: String(c.url || '').slice(0, 300),
+            relationship: c.relationship === 'indirect' ? ('indirect' as const) : ('direct' as const),
+            category: String(c.category || 'General').slice(0, 80),
+          }))
+        : undefined;
+
+      const cleanIndustrySnapshot = report.industrySnapshot
+        ? {
+            primaryIndustry: String(report.industrySnapshot.primaryIndustry || '').slice(0, 160),
+            subCategories: (report.industrySnapshot.subCategories || [])
+              .slice(0, 8)
+              .map((s) => String(s).slice(0, 80)),
+            topCrawledPages: (report.industrySnapshot.topCrawledPages || [])
+              .slice(0, 12)
+              .map((p) => ({
+                url: String(p.url || '').slice(0, 300),
+                title: String(p.title || '').slice(0, 120),
+                keywordCount: Math.max(0, Math.round(Number(p.keywordCount || 0))),
+                wordCount: Math.max(0, Math.round(Number(p.wordCount || 0))),
+              })),
+            flaggedAnomalies: (report.industrySnapshot.flaggedAnomalies || [])
+              .slice(0, 12)
+              .map((a) => ({
+                url: String(a.url || '').slice(0, 300),
+                title: String(a.title || '').slice(0, 120),
+                type: a.type,
+                wordCount: Math.max(0, Math.round(Number(a.wordCount || 0))),
+                ...(a.loremHits !== undefined ? { loremHits: Math.round(Number(a.loremHits)) } : {}),
+              })),
+            siteKeywordCount: Math.max(
+              0,
+              Math.min(200, Math.round(Number(report.industrySnapshot.siteKeywordCount || 0)))
+            ),
+            gapKeywordCount: Math.max(
+              0,
+              Math.min(200, Math.round(Number(report.industrySnapshot.gapKeywordCount || 0)))
+            ),
+          }
+        : undefined;
+
       const now = new Date().toISOString();
       const docPayload = {
         ownerId: signedIn.uid,
@@ -586,11 +707,15 @@ export default function App() {
         title: `${report.clientBrand} vs ${report.competitors.slice(0, 3).join(', ')}`.slice(0, 160),
         clientBrand: report.clientBrand.slice(0, 100),
         competitors: report.competitors.slice(0, 10),
+        ...(cleanCompetitorProfiles && cleanCompetitorProfiles.length > 0
+          ? { competitorProfiles: cleanCompetitorProfiles }
+          : {}),
         enginesProbed: report.enginesProbed,
         totalKeywords: report.totalKeywords,
         seed: report.seed,
         notes: auditNotes.slice(0, 2000),
         swotSummary: report.swotSummary,
+        ...(cleanIndustrySnapshot ? { industrySnapshot: cleanIndustrySnapshot } : {}),
         authorityScores: report.authorityScores,
         keywordPositions: report.keywordPositions,
         keyInsights: report.keyInsights,
@@ -813,6 +938,51 @@ export default function App() {
     [report]
   );
 
+  const competitorMetaMap = useMemo(() => {
+    const map = new Map<string, { relationship: 'direct' | 'indirect'; category: string }>();
+    if (!report) return map;
+    for (const p of report.competitorProfiles ?? []) {
+      map.set(p.name.toLowerCase(), {
+        relationship: p.relationship === 'indirect' ? 'indirect' : 'direct',
+        category: p.category?.trim() || 'General',
+      });
+    }
+    for (const s of report.authorityScores) {
+      if (s.isClient) continue;
+      const key = s.brand.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, {
+          relationship: s.relationship === 'indirect' ? 'indirect' : 'direct',
+          category: s.category?.trim() || 'General',
+        });
+      }
+    }
+    return map;
+  }, [report]);
+
+  const availableCategories = useMemo(() => {
+    const cats = new Set<string>();
+    for (const m of competitorMetaMap.values()) {
+      cats.add(m.category || 'General');
+    }
+    return [...cats];
+  }, [competitorMetaMap]);
+
+  const effectiveCategoryFilter =
+    categoryFilter !== 'all' && !availableCategories.includes(categoryFilter)
+      ? 'all'
+      : categoryFilter;
+
+  const filteredAuthorityScores = useMemo(() => {
+    if (!report) return [];
+    if (effectiveCategoryFilter === 'all') return report.authorityScores;
+    return report.authorityScores.filter((s) => {
+      if (s.isClient) return true;
+      const meta = competitorMetaMap.get(s.brand.toLowerCase());
+      return (meta?.category || 'General') === effectiveCategoryFilter;
+    });
+  }, [report, competitorMetaMap, effectiveCategoryFilter]);
+
   return (
     <div className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F]">
       {/* Frosted Apple Navigation */}
@@ -1013,6 +1183,7 @@ export default function App() {
                 t={t}
                 competitors={competitors}
                 setCompetitors={setCompetitors}
+                suggestedCategories={suggestedCategories}
                 onDiscoverCompetitors={handleDiscoverCompetitors}
                 onBack={() => setStep(1)}
                 onNext={() => advanceStep(3)}
@@ -1196,6 +1367,187 @@ export default function App() {
                     </section>
                   )}
 
+                  {/* Industry Snapshot & Relevant Client Links */}
+                  {report.industrySnapshot && (
+                    <section className="apple-card p-6">
+                      <div className="flex items-start gap-2.5">
+                        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0071E3]/10 text-[#0071E3]">
+                          <Layers className="h-4 w-4" />
+                        </span>
+                        <div>
+                          <h2 className="text-[16px] font-semibold text-[#1D1D1F]">
+                            {t.report.industryPanel.title}
+                          </h2>
+                          <p className="mt-0.5 text-[12px] text-[#6E6E73]">
+                            {t.report.industryPanel.subtitle}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                        <div className="rounded-2xl bg-[#FAFAFC] p-4 ring-1 ring-black/[0.05]">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#86868B]">
+                            {t.report.industryPanel.primaryLabel}
+                          </p>
+                          <p className="mt-1 text-[14px] font-semibold text-[#1D1D1F]">
+                            {report.industrySnapshot.primaryIndustry}
+                          </p>
+                          {report.industrySnapshot.subCategories.length > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {report.industrySnapshot.subCategories.map((sub) => (
+                                <span
+                                  key={sub}
+                                  className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#1D1D1F] ring-1 ring-black/[0.06]"
+                                >
+                                  {sub}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="rounded-2xl bg-[#FAFAFC] p-4 ring-1 ring-black/[0.05]">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#86868B]">
+                            {t.report.industryPanel.coverageLabel}
+                          </p>
+                          <div className="mt-2 grid grid-cols-2 gap-2.5">
+                            <div className="rounded-xl bg-white p-2.5 ring-1 ring-black/[0.05]">
+                              <p className="tabular-nums text-[18px] font-semibold text-[#1D7A34]">
+                                {report.industrySnapshot.siteKeywordCount}
+                              </p>
+                              <p className="text-[11px] text-[#6E6E73]">
+                                {t.report.industryPanel.onSiteCount}
+                              </p>
+                            </div>
+                            <div className="rounded-xl bg-white p-2.5 ring-1 ring-black/[0.05]">
+                              <p className="tabular-nums text-[18px] font-semibold text-[#0071E3]">
+                                {report.industrySnapshot.gapKeywordCount}
+                              </p>
+                              <p className="text-[11px] text-[#6E6E73]">
+                                {t.report.industryPanel.gapCount}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {report.industrySnapshot.topCrawledPages.length > 0 && (
+                        <div className="mt-4">
+                          <h3 className="text-[12px] font-semibold text-[#1D1D1F]">
+                            {t.report.industryPanel.topPagesTitle}
+                          </h3>
+                          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                            {report.industrySnapshot.topCrawledPages.slice(0, 6).map((page) => (
+                              <a
+                                key={page.url}
+                                href={page.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center justify-between gap-2 rounded-xl bg-[#FAFAFC] px-3 py-2 text-[12px] ring-1 ring-black/[0.05] hover:bg-[#F5F5F7]"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate font-medium text-[#1D1D1F]">
+                                    {page.title || page.url}
+                                  </p>
+                                  <p className="truncate text-[11px] text-[#0071E3]">{page.url}</p>
+                                </div>
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                  {typeof page.keywordCount === 'number' && (
+                                    <span className="tabular-nums rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#1D1D1F] ring-1 ring-black/[0.06]">
+                                      {t.report.industryPanel.keywordsCount(page.keywordCount)}
+                                    </span>
+                                  )}
+                                  <ExternalLink className="h-3 w-3 text-[#86868B]" />
+                                </div>
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="mt-4 border-t border-black/[0.06] pt-4">
+                        <h3 className="flex items-center gap-1.5 text-[12px] font-semibold text-[#1D1D1F]">
+                          <AlertTriangle
+                            className={`h-3.5 w-3.5 ${
+                              report.industrySnapshot.flaggedAnomalies.length > 0
+                                ? 'text-[#FF9F0A]'
+                                : 'text-[#34C759]'
+                            }`}
+                          />
+                          {t.report.industryPanel.anomaliesTitle}
+                        </h3>
+                        {report.industrySnapshot.flaggedAnomalies.length === 0 ? (
+                          <p className="mt-1 text-[12px] text-[#1D7A34]">
+                            {t.report.industryPanel.noAnomalies}
+                          </p>
+                        ) : (
+                          <div className="mt-2 space-y-2">
+                            {report.industrySnapshot.flaggedAnomalies.map((anom) => (
+                              <div
+                                key={anom.url}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FF9F0A]/[0.1] px-3.5 py-2.5 text-[12px] ring-1 ring-[#FF9F0A]/25"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <p className="font-semibold text-[#9A4E00]">
+                                    {anom.type === 'placeholder_lorem'
+                                      ? t.report.industryPanel.anomalyLorem
+                                      : t.report.industryPanel.anomalyThin}
+                                  </p>
+                                  <p className="truncate text-[11px] text-[#6E6E73]">
+                                    {anom.title} · {anom.url}
+                                  </p>
+                                </div>
+                                <a
+                                  href={anom.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-[#9A4E00] ring-1 ring-[#FF9F0A]/30 hover:bg-[#FFFBF2]"
+                                >
+                                  {t.report.industryPanel.inspectUrl}
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* Category Filter Pill Bar for Authority Ranking & SWOT */}
+                  {availableCategories.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white px-4 py-3 shadow-xs ring-1 ring-black/[0.06]">
+                      <span className="text-[12px] font-semibold text-[#6E6E73]">
+                        {t.report.categoryFilterLabel}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setCategoryFilter('all')}
+                        className={`rounded-full px-3.5 py-1 text-[12px] font-medium transition ${
+                          effectiveCategoryFilter === 'all'
+                            ? 'bg-[#0071E3] text-white'
+                            : 'bg-[#F5F5F7] text-[#6E6E73] hover:text-[#1D1D1F]'
+                        }`}
+                      >
+                        {t.report.allCategories}
+                      </button>
+                      {availableCategories.map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setCategoryFilter(cat)}
+                          className={`rounded-full px-3.5 py-1 text-[12px] font-medium transition ${
+                            effectiveCategoryFilter === cat
+                              ? 'bg-[#0071E3] text-white'
+                              : 'bg-[#F5F5F7] text-[#6E6E73] hover:text-[#1D1D1F]'
+                          }`}
+                        >
+                          {cat === 'General' ? t.report.generalCategory : cat}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
                   {/* Brand Authority Ranking */}
                   <section className="apple-card overflow-hidden">
                     <div className="border-b border-black/[0.06] px-6 py-4">
@@ -1209,6 +1561,7 @@ export default function App() {
                           <tr>
                             <th className="px-6 py-3">{t.report.cols.rank}</th>
                             <th className="px-4 py-3">{t.report.cols.brand}</th>
+                            <th className="px-4 py-3">{t.report.cols.typeCategory}</th>
                             <th className="px-4 py-3">{t.report.cols.authority}</th>
                             <th className="px-4 py-3 text-right">{t.report.cols.citations}</th>
                             <th className="px-4 py-3 text-right">{t.report.cols.mentions}</th>
@@ -1217,64 +1570,99 @@ export default function App() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-black/[0.05]">
-                          {report.authorityScores.map((score, idx) => (
-                            <tr
-                              key={score.brand}
-                              className={score.isClient ? 'bg-[#0071E3]/[0.04]' : ''}
-                            >
-                              <td className="tabular-nums px-6 py-4 font-medium text-[#86868B]">
-                                {idx + 1}
-                              </td>
-                              <td className="px-4 py-4 font-semibold text-[#1D1D1F]">
-                                <span className="inline-flex items-center gap-2">
-                                  {score.brand}
-                                  {score.isClient && (
-                                    <span className="rounded-full bg-[#0071E3]/12 px-2 py-0.5 text-[11px] font-medium text-[#0071E3]">
-                                      {t.report.youBadge}
-                                    </span>
-                                  )}
-                                </span>
-                              </td>
-                              <td className="px-4 py-4">
-                                <div className="flex items-center gap-3">
-                                  <span className="tabular-nums w-9 font-semibold text-[#1D1D1F]">
-                                    {score.authorityIndex.toFixed(1)}
+                          {filteredAuthorityScores.map((score, idx) => {
+                            const meta = competitorMetaMap.get(score.brand.toLowerCase());
+                            const rel =
+                              meta?.relationship ??
+                              (score.relationship === 'indirect' ? 'indirect' : 'direct');
+                            const cat = meta?.category || score.category || 'General';
+                            return (
+                              <tr
+                                key={score.brand}
+                                className={score.isClient ? 'bg-[#0071E3]/[0.04]' : ''}
+                              >
+                                <td className="tabular-nums px-6 py-4 font-medium text-[#86868B]">
+                                  {idx + 1}
+                                </td>
+                                <td className="px-4 py-4 font-semibold text-[#1D1D1F]">
+                                  <span className="inline-flex items-center gap-2">
+                                    {score.brand}
+                                    {score.isClient && (
+                                      <span className="rounded-full bg-[#0071E3]/12 px-2 py-0.5 text-[11px] font-medium text-[#0071E3]">
+                                        {t.report.youBadge}
+                                      </span>
+                                    )}
                                   </span>
-                                  <div className="h-2 w-24 overflow-hidden rounded-full bg-[#E8E8ED]">
-                                    <div
-                                      className={`h-full rounded-full transition-all duration-300 ${
-                                        score.isClient ? 'bg-[#0071E3]' : 'bg-[#AEAEB2]'
-                                      }`}
-                                      style={{ width: `${Math.min(100, score.authorityIndex)}%` }}
-                                    />
+                                </td>
+                                <td className="px-4 py-4">
+                                  {score.isClient ? (
+                                    <span className="text-[11px] text-[#86868B]">—</span>
+                                  ) : (
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span
+                                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                          rel === 'direct'
+                                            ? 'bg-[#0071E3]/10 text-[#005BB5]'
+                                            : 'bg-black/[0.07] text-[#1D1D1F]'
+                                        }`}
+                                      >
+                                        {rel === 'direct'
+                                          ? t.report.directBadge
+                                          : t.report.indirectBadge}
+                                      </span>
+                                      <span className="rounded-full bg-[#F5F5F7] px-2 py-0.5 text-[10px] font-medium text-[#6E6E73]">
+                                        {cat === 'General' ? t.report.generalCategory : cat}
+                                      </span>
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="px-4 py-4">
+                                  <div className="flex items-center gap-3">
+                                    <span className="tabular-nums w-9 font-semibold text-[#1D1D1F]">
+                                      {score.authorityIndex.toFixed(1)}
+                                    </span>
+                                    <div className="h-2 w-24 overflow-hidden rounded-full bg-[#E8E8ED]">
+                                      <div
+                                        className={`h-full rounded-full transition-all duration-300 ${
+                                          score.isClient ? 'bg-[#0071E3]' : 'bg-[#AEAEB2]'
+                                        }`}
+                                        style={{ width: `${Math.min(100, score.authorityIndex)}%` }}
+                                      />
+                                    </div>
                                   </div>
-                                </div>
-                              </td>
-                              <td className="tabular-nums px-4 py-4 text-right text-[#424245]">
-                                {(score.citationRate * 100).toFixed(0)}%
-                              </td>
-                              <td className="tabular-nums px-4 py-4 text-right text-[#424245]">
-                                {(score.mentionRate * 100).toFixed(0)}%
-                              </td>
-                              <td className="tabular-nums px-4 py-4 text-right text-[#424245]">
-                                {score.avgSentimentScore >= 0 ? '+' : ''}
-                                {score.avgSentimentScore.toFixed(2)}
-                              </td>
-                              <td className="tabular-nums px-6 py-4 text-right text-[#424245]">
-                                {score.serpVisibilityScore.toFixed(0)}
-                              </td>
-                            </tr>
-                          ))}
+                                </td>
+                                <td className="tabular-nums px-4 py-4 text-right text-[#424245]">
+                                  {(score.citationRate * 100).toFixed(0)}%
+                                </td>
+                                <td className="tabular-nums px-4 py-4 text-right text-[#424245]">
+                                  {(score.mentionRate * 100).toFixed(0)}%
+                                </td>
+                                <td className="tabular-nums px-4 py-4 text-right text-[#424245]">
+                                  {score.avgSentimentScore >= 0 ? '+' : ''}
+                                  {score.avgSentimentScore.toFixed(2)}
+                                </td>
+                                <td className="tabular-nums px-6 py-4 text-right text-[#424245]">
+                                  {score.serpVisibilityScore.toFixed(0)}
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>
                   </section>
 
                   {/* Live Google Trends & Open-Source SEO Intelligence */}
-                  {seoData && <SeoIntelligencePanel seoData={seoData} t={t} />}
+                  {seoData && (
+                    <SeoIntelligencePanel
+                      seoData={seoData}
+                      t={t}
+                      clientAuthority={clientAuthority}
+                    />
+                  )}
 
                   {/* Keyword Positioning Matrix */}
-                  <section className="apple-card overflow-hidden">
+                  <section id="studio-swot-section" className="apple-card overflow-hidden scroll-mt-24">
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] px-6 py-4">
                       <div>
                         <h2 className="text-[16px] font-semibold text-[#1D1D1F]">
@@ -1311,6 +1699,26 @@ export default function App() {
                       {filteredKeywords.map((kp) => {
                         const isExpanded = expandedKeyword === kp.keyword;
                         const pillClass = SWOT_STYLE[kp.swotCategory].pill;
+                        const scopedComps =
+                          effectiveCategoryFilter === 'all'
+                            ? kp.competitorPositions
+                            : kp.competitorPositions.filter((cp) => {
+                                const meta = competitorMetaMap.get(cp.brand.toLowerCase());
+                                return (meta?.category || cp.category || 'General') === effectiveCategoryFilter;
+                              });
+                        const topScoped = scopedComps[0] ?? null;
+                        const displayRival =
+                          effectiveCategoryFilter === 'all'
+                            ? kp.topCompetitor
+                            : topScoped?.brand ?? kp.topCompetitor;
+                        const displayRivalVis =
+                          effectiveCategoryFilter === 'all'
+                            ? kp.topCompetitorLlmVisibility
+                            : topScoped?.llmVisibilityScore ?? kp.topCompetitorLlmVisibility;
+                        const displayGap =
+                          effectiveCategoryFilter === 'all'
+                            ? kp.visibilityGap
+                            : kp.clientLlmVisibility - displayRivalVis;
                         return (
                           <div key={kp.keyword} className="transition hover:bg-[#FAFAFC]">
                             <button
@@ -1319,9 +1727,20 @@ export default function App() {
                               className="grid w-full grid-cols-12 items-center gap-3 px-6 py-4 text-left"
                             >
                               <div className="col-span-12 sm:col-span-5">
-                                <p className="text-[14px] font-medium text-[#1D1D1F]">
-                                  {kp.keyword}
-                                </p>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <p className="text-[14px] font-medium text-[#1D1D1F]">
+                                    {kp.keyword}
+                                  </p>
+                                  {kp.onSite === false ? (
+                                    <span className="rounded-full bg-[#0071E3]/10 px-2 py-0.5 text-[10px] font-semibold text-[#005BB5]">
+                                      {t.report.gapPill}
+                                    </span>
+                                  ) : kp.sourceUrl ? (
+                                    <span className="rounded-full bg-[#34C759]/12 px-2 py-0.5 text-[10px] font-semibold text-[#1D7A34]">
+                                      {t.report.onSitePill}
+                                    </span>
+                                  ) : null}
+                                </div>
                                 <p className="tabular-nums mt-0.5 text-[12px] capitalize text-[#86868B]">
                                   {kp.topicCluster.replace(/-/g, ' ')} ·{' '}
                                   {t.step4.intents[kp.intent]} ·{' '}
@@ -1341,26 +1760,26 @@ export default function App() {
 
                               <div className="col-span-4 sm:col-span-2">
                                 <p className="truncate text-[13px] font-medium text-[#424245]">
-                                  {kp.topCompetitor || '—'}
+                                  {displayRival || '—'}
                                 </p>
                                 <p className="tabular-nums text-[11px] text-[#86868B]">
-                                  {t.report.rival} {kp.topCompetitorLlmVisibility.toFixed(1)}
+                                  {t.report.rival} {displayRivalVis.toFixed(1)}
                                 </p>
                               </div>
 
                               <div className="col-span-4 flex items-center justify-end gap-2.5 sm:col-span-3">
                                 <span
                                   className={`tabular-nums inline-flex items-center gap-0.5 text-[12px] font-semibold ${
-                                    kp.visibilityGap >= 0 ? 'text-[#1D7A34]' : 'text-[#C81E1E]'
+                                    displayGap >= 0 ? 'text-[#1D7A34]' : 'text-[#C81E1E]'
                                   }`}
                                 >
-                                  {kp.visibilityGap >= 0 ? (
+                                  {displayGap >= 0 ? (
                                     <ArrowUpRight className="h-3.5 w-3.5" />
                                   ) : (
                                     <ArrowDownRight className="h-3.5 w-3.5" />
                                   )}
-                                  {kp.visibilityGap >= 0 ? '+' : ''}
-                                  {kp.visibilityGap.toFixed(1)}
+                                  {displayGap >= 0 ? '+' : ''}
+                                  {displayGap.toFixed(1)}
                                 </span>
                                 <span
                                   className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${pillClass}`}
@@ -1376,63 +1795,84 @@ export default function App() {
                             </button>
 
                             {isExpanded && (() => {
-                              const localized = localizeConsultantSwot(kp, report.clientBrand, uiLang);
+                              const localized = localizeConsultantSwot(
+                                {
+                                  ...kp,
+                                  topCompetitor: displayRival,
+                                  topCompetitorLlmVisibility: displayRivalVis,
+                                  visibilityGap: displayGap,
+                                },
+                                report.clientBrand,
+                                uiLang
+                              );
                               return (
-                              <div className="border-t border-black/[0.05] bg-[#FAFAFC] px-6 py-5">
-                                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                                  <div className="space-y-3">
+                                <div className="border-t border-black/[0.05] bg-[#FAFAFC] px-6 py-5">
+                                  <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                                    <div className="space-y-3">
+                                      <div>
+                                        <p className="text-[11px] font-semibold tracking-wide text-[#86868B] uppercase">
+                                          {t.report.whyScored}
+                                        </p>
+                                        <p className="mt-1 text-[13px] leading-relaxed text-[#424245]">
+                                          {localized.rationale}
+                                        </p>
+                                      </div>
+                                      <div>
+                                        <p className="text-[11px] font-semibold tracking-wide text-[#0071E3] uppercase">
+                                          {t.report.recommendedStep}
+                                        </p>
+                                        <p className="mt-1 text-[13px] leading-relaxed text-[#1D1D1F]">
+                                          {localized.recommendedAction}
+                                        </p>
+                                      </div>
+                                      {kp.sourceUrl && (
+                                        <a
+                                          href={kp.sourceUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[11px] font-medium text-[#0071E3] ring-1 ring-black/[0.06] hover:underline"
+                                        >
+                                          <Link2 className="h-3 w-3" />
+                                          <span className="max-w-[260px] truncate">{kp.sourceUrl}</span>
+                                          <ExternalLink className="h-3 w-3 shrink-0" />
+                                        </a>
+                                      )}
+                                    </div>
+
                                     <div>
                                       <p className="text-[11px] font-semibold tracking-wide text-[#86868B] uppercase">
-                                        {t.report.whyScored}
+                                        {t.report.competitorComparison}
                                       </p>
-                                      <p className="mt-1 text-[13px] leading-relaxed text-[#424245]">
-                                        {localized.rationale}
+                                      <p className="tabular-nums mt-1 mb-3 text-[12px] text-[#6E6E73]">
+                                        {t.report.organicClicks}:{' '}
+                                        <strong className="font-medium text-[#1D1D1F]">
+                                          {kp.clientGscClicks.toLocaleString('en-US')}
+                                        </strong>{' '}
+                                        · {t.report.impressions}:{' '}
+                                        <strong className="font-medium text-[#1D1D1F]">
+                                          {kp.clientGscImpressions.toLocaleString('en-US')}
+                                        </strong>
                                       </p>
-                                    </div>
-                                    <div>
-                                      <p className="text-[11px] font-semibold tracking-wide text-[#0071E3] uppercase">
-                                        {t.report.recommendedStep}
-                                      </p>
-                                      <p className="mt-1 text-[13px] leading-relaxed text-[#1D1D1F]">
-                                        {localized.recommendedAction}
-                                      </p>
-                                    </div>
-                                  </div>
-
-                                  <div>
-                                    <p className="text-[11px] font-semibold tracking-wide text-[#86868B] uppercase">
-                                      {t.report.competitorComparison}
-                                    </p>
-                                    <p className="tabular-nums mt-1 mb-3 text-[12px] text-[#6E6E73]">
-                                      {t.report.organicClicks}:{' '}
-                                      <strong className="font-medium text-[#1D1D1F]">
-                                        {kp.clientGscClicks.toLocaleString('en-US')}
-                                      </strong>{' '}
-                                      · {t.report.impressions}:{' '}
-                                      <strong className="font-medium text-[#1D1D1F]">
-                                        {kp.clientGscImpressions.toLocaleString('en-US')}
-                                      </strong>
-                                    </p>
-                                    <div className="space-y-2">
-                                      {kp.competitorPositions.map((cp) => (
-                                        <div
-                                          key={cp.brand}
-                                          className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 text-[12px] ring-1 ring-black/[0.05]"
-                                        >
-                                          <span className="font-medium text-[#1D1D1F]">
-                                            {cp.brand}
-                                          </span>
-                                          <span className="tabular-nums text-[#6E6E73]">
-                                            AI {cp.llmVisibilityScore.toFixed(1)} · {t.report.cited}{' '}
-                                            {cp.citedCount}/{cp.probeCount} · {t.report.searchRank}{' '}
-                                            {cp.serpRank ? `#${cp.serpRank}` : '—'}
-                                          </span>
-                                        </div>
-                                      ))}
+                                      <div className="space-y-2">
+                                        {scopedComps.map((cp) => (
+                                          <div
+                                            key={cp.brand}
+                                            className="flex items-center justify-between rounded-xl bg-white px-3.5 py-2.5 text-[12px] ring-1 ring-black/[0.05]"
+                                          >
+                                            <span className="font-medium text-[#1D1D1F]">
+                                              {cp.brand}
+                                            </span>
+                                            <span className="tabular-nums text-[#6E6E73]">
+                                              AI {cp.llmVisibilityScore.toFixed(1)} · {t.report.cited}{' '}
+                                              {cp.citedCount}/{cp.probeCount} · {t.report.searchRank}{' '}
+                                              {cp.serpRank ? `#${cp.serpRank}` : '—'}
+                                            </span>
+                                          </div>
+                                        ))}
+                                      </div>
                                     </div>
                                   </div>
                                 </div>
-                              </div>
                               );
                             })()}
                           </div>

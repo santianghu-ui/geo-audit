@@ -2,17 +2,29 @@ export type SearchIntent = 'commercial' | 'informational' | 'transactional' | 'n
 export type LLMEngine = 'chatgpt' | 'perplexity' | 'gemini' | 'claude';
 export type SwotCategory = 'strength' | 'weakness' | 'opportunity' | 'threat';
 export type ValidationCategory = 'core_service' | 'proprietary' | 'off_topic';
+export type CompetitorRelationship = 'direct' | 'indirect';
 
 export interface KeywordInput {
   keyword: string;
   intent: SearchIntent;
   monthlySearchVolume: number;
   topicCluster: string;
+  sourceUrl?: string | null;
+  onSite?: boolean;
+}
+
+export interface CompetitorProfileSummary {
+  name: string;
+  url?: string;
+  relationship?: CompetitorRelationship;
+  category?: string;
 }
 
 export interface BrandAuthorityScore {
   brand: string;
   isClient: boolean;
+  relationship?: 'self' | CompetitorRelationship;
+  category?: string;
   authorityIndex: number;
   citationRate: number;
   mentionRate: number;
@@ -24,6 +36,8 @@ export interface BrandAuthorityScore {
 
 export interface CompetitorPosition {
   brand: string;
+  relationship?: CompetitorRelationship;
+  category?: string;
   serpRank: number | null;
   llmVisibilityScore: number;
   citedCount: number;
@@ -35,6 +49,8 @@ export interface KeywordPositioning {
   intent: SearchIntent;
   topicCluster: string;
   monthlySearchVolume: number;
+  sourceUrl?: string | null;
+  onSite?: boolean;
   clientSerpRank: number | null;
   clientGscClicks: number;
   clientGscImpressions: number;
@@ -56,16 +72,43 @@ export interface SwotSummary {
   threat: number;
 }
 
+export interface CrawledPage {
+  url: string;
+  title: string;
+  keywordCount?: number;
+  wordCount?: number;
+  anomaly?: 'placeholder_lorem' | 'thin_content' | null;
+}
+
+export interface FlaggedPageAnomaly {
+  url: string;
+  title: string;
+  type: 'placeholder_lorem' | 'thin_content';
+  wordCount: number;
+  loremHits?: number;
+}
+
+export interface IndustrySnapshot {
+  primaryIndustry: string;
+  subCategories: string[];
+  topCrawledPages: CrawledPage[];
+  flaggedAnomalies: FlaggedPageAnomaly[];
+  siteKeywordCount: number;
+  gapKeywordCount: number;
+}
+
 export interface AuditReportData {
   schemaVersion: string;
   generatedAt: string;
   updatedAt: string;
   clientBrand: string;
   competitors: string[];
+  competitorProfiles?: CompetitorProfileSummary[];
   enginesProbed: LLMEngine[];
   totalKeywords: number;
   seed: number;
   swotSummary: SwotSummary;
+  industrySnapshot?: IndustrySnapshot;
   authorityScores: BrandAuthorityScore[];
   keywordPositions: KeywordPositioning[];
   keyInsights: string[];
@@ -102,6 +145,8 @@ export interface UploadedAsset {
 export interface CompetitorProfile {
   name: string;
   url: string;
+  relationship?: CompetitorRelationship;
+  category?: string;
   verified: boolean;
   title: string;
   description: string;
@@ -118,15 +163,14 @@ export interface BusinessContext {
   primaryGoal: string;
 }
 
-export interface CrawledPage {
-  url: string;
-  title: string;
-}
-
 export interface AuditedKeyword extends KeywordInput {
   relevanceScore: number;
   occurrences: number;
   sources: string[];
+  sourceUrl?: string | null;
+  onSite?: boolean;
+  isGap?: boolean;
+  bucketReason?: string;
   sampleContext: string;
   sourceType: 'client_site' | 'client_asset' | 'competitor_gap' | 'search_suggest';
   validationCategory: ValidationCategory;
@@ -137,6 +181,8 @@ export interface AuditedKeyword extends KeywordInput {
 export interface HighLevelAuditResponse {
   detectedBrand: string | null;
   crawledPages: CrawledPage[];
+  flaggedAnomalies?: FlaggedPageAnomaly[];
+  industrySnapshot?: IndustrySnapshot;
   discoveredLinksCount: number;
   sitemapUrlsCount: number;
   analyzedAssets: string[];
@@ -145,6 +191,8 @@ export interface HighLevelAuditResponse {
     coreService: number;
     proprietary: number;
     offTopic: number;
+    onSiteCount?: number;
+    gapCount?: number;
   };
   keywords: AuditedKeyword[];
 }

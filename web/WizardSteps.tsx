@@ -10,6 +10,7 @@ import {
   ExternalLink,
   FileText,
   Globe,
+  Info,
   Paperclip,
   Plus,
   Search,
@@ -24,6 +25,7 @@ import type {
   AuditedKeyword,
   BusinessContext,
   CompetitorProfile,
+  CompetitorRelationship,
   HighLevelAuditResponse,
   LLMEngine,
   SearchIntent,
@@ -32,6 +34,20 @@ import type {
 } from './types';
 
 export type WizardStep = 1 | 2 | 3 | 4 | 5;
+
+function formatCompactUrl(rawUrl: string): string {
+  try {
+    const u = new URL(rawUrl);
+    if (u.hostname.includes('google.com') && u.pathname === '/search') {
+      return 'Google Suggest';
+    }
+    const path = u.pathname === '/' ? '' : u.pathname.replace(/\/$/, '');
+    const display = `${u.hostname.replace(/^www\./, '')}${path}`;
+    return display.length > 42 ? `${display.slice(0, 39)}…` : display;
+  } catch {
+    return rawUrl.slice(0, 36);
+  }
+}
 
 const ALL_ENGINES: { id: LLMEngine; label: string }[] = [
   { id: 'chatgpt', label: 'ChatGPT' },
@@ -386,6 +402,7 @@ interface Step2CompetitorsProps {
   t: TranslationDict;
   competitors: CompetitorProfile[];
   setCompetitors: React.Dispatch<React.SetStateAction<CompetitorProfile[]>>;
+  suggestedCategories?: string[];
   onDiscoverCompetitors: (names: { name: string; url: string }[]) => Promise<void>;
   onBack: () => void;
   onNext: () => void;
@@ -395,6 +412,7 @@ export function Step2Competitors({
   t,
   competitors,
   setCompetitors,
+  suggestedCategories = [],
   onDiscoverCompetitors,
   onBack,
   onNext,
@@ -403,7 +421,7 @@ export function Step2Competitors({
 
   const handleAddCompetitors = () => {
     const rawNames = newCompInput
-      .split(',')
+      .split(/[,;\n]+/)
       .map((s) => s.trim())
       .filter(Boolean);
     if (!rawNames.length) return;
@@ -414,6 +432,8 @@ export function Step2Competitors({
         .map((name) => ({
           name,
           url: '',
+          relationship: 'direct',
+          category: '',
           verified: false,
           title: name,
           description: '',
@@ -429,6 +449,15 @@ export function Step2Competitors({
   const handleUrlChange = (index: number, url: string) => {
     setCompetitors((prev) =>
       prev.map((item, i) => (i === index ? { ...item, url, verified: false } : item))
+    );
+  };
+
+  const handleMetaChange = (
+    index: number,
+    patch: Partial<Pick<CompetitorProfile, 'relationship' | 'category'>>
+  ) => {
+    setCompetitors((prev) =>
+      prev.map((item, i) => (i === index ? { ...item, ...patch } : item))
     );
   };
 
@@ -558,6 +587,66 @@ export function Step2Competitors({
                     className="w-full rounded-xl bg-white py-2 pr-3 pl-9 text-[13px] text-[#1D1D1F] ring-1 ring-black/[0.07] outline-none focus:ring-2 focus:ring-[#0071E3]/40"
                   />
                 </div>
+
+                {/* Direct / Indirect Pill Selector + Category Tag */}
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center gap-0.5 rounded-full bg-white p-0.5 ring-1 ring-black/[0.07]">
+                    {(['direct', 'indirect'] as CompetitorRelationship[]).map((rel) => {
+                      const active = (comp.relationship ?? 'direct') === rel;
+                      return (
+                        <button
+                          key={rel}
+                          type="button"
+                          onClick={() => handleMetaChange(idx, { relationship: rel })}
+                          className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                            active
+                              ? rel === 'direct'
+                                ? 'bg-[#0071E3] text-white'
+                                : 'bg-[#1D1D1F] text-white'
+                              : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                          }`}
+                        >
+                          {rel === 'direct' ? t.step2.directLabel : t.step2.indirectLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex min-w-[200px] flex-1 items-center gap-1.5 rounded-full bg-white px-3 py-1 ring-1 ring-black/[0.07]">
+                    <Tag className="h-3.5 w-3.5 shrink-0 text-[#86868B]" />
+                    <input
+                      type="text"
+                      maxLength={60}
+                      value={comp.category ?? ''}
+                      onChange={(e) => handleMetaChange(idx, { category: e.target.value })}
+                      placeholder={t.step2.categoryPlaceholder}
+                      className="w-full bg-transparent text-[12px] text-[#1D1D1F] outline-none placeholder:text-[#86868B]"
+                    />
+                  </div>
+                </div>
+
+                {suggestedCategories.length > 0 && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-[#86868B]">{t.step2.quickCategories}</span>
+                    {suggestedCategories.map((cat) => {
+                      const chosen = (comp.category ?? '').toLowerCase() === cat.toLowerCase();
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => handleMetaChange(idx, { category: cat })}
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
+                            chosen
+                              ? 'bg-[#0071E3]/12 text-[#005BB5] ring-1 ring-[#0071E3]/30'
+                              : 'bg-white text-[#6E6E73] ring-1 ring-black/[0.06] hover:text-[#1D1D1F]'
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
                 {comp.keyLinks.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {comp.keyLinks.map((link) => {
@@ -808,6 +897,7 @@ export function Step4ValidateKeywords({
   onGenerateFinalReport,
 }: Step4ValidateProps) {
   const [bucketTab, setBucketTab] = useState<ValidationCategory | 'all'>('core_service');
+  const [originFilter, setOriginFilter] = useState<'all' | 'on_site' | 'gaps'>('all');
   const [searchFilter, setSearchFilter] = useState('');
   const [showPages, setShowPages] = useState(false);
   const [newKw, setNewKw] = useState('');
@@ -821,6 +911,9 @@ export function Step4ValidateKeywords({
     'all',
   ];
 
+  const onSiteCount = candidates.filter((c) => c.onSite !== false && !c.isGap).length;
+  const gapCount = candidates.filter((c) => Boolean(c.isGap)).length;
+
   const counts = {
     core_service: candidates.filter((c) => c.validationCategory === 'core_service').length,
     proprietary: candidates.filter((c) => c.validationCategory === 'proprietary').length,
@@ -828,8 +921,25 @@ export function Step4ValidateKeywords({
     all: candidates.length,
   };
 
+  const activeCounts = {
+    core_service: candidates.filter(
+      (c) => c.validationCategory === 'core_service' && selectedKeywords.has(c.keyword)
+    ).length,
+    proprietary: candidates.filter(
+      (c) => c.validationCategory === 'proprietary' && selectedKeywords.has(c.keyword)
+    ).length,
+    off_topic: candidates.filter(
+      (c) => c.validationCategory === 'off_topic' && selectedKeywords.has(c.keyword)
+    ).length,
+    all: selectedKeywords.size,
+  };
+
   const visibleCandidates = candidates.filter((item) => {
-    if (bucketTab !== 'all' && item.validationCategory !== bucketTab) return false;
+    if (originFilter === 'gaps' && !item.isGap) return false;
+    if (originFilter === 'on_site' && (item.onSite === false || item.isGap)) return false;
+    if (originFilter !== 'gaps' && bucketTab !== 'all' && item.validationCategory !== bucketTab) {
+      return false;
+    }
     if (searchFilter.trim()) {
       return item.keyword.toLowerCase().includes(searchFilter.trim().toLowerCase());
     }
@@ -843,6 +953,17 @@ export function Step4ValidateKeywords({
       else next.add(keyword);
       return next;
     });
+  };
+
+  const moveKeywordBucket = (keyword: string, nextCategory: ValidationCategory) => {
+    setCandidates((prev) =>
+      prev.map((item) =>
+        item.keyword === keyword ? { ...item, validationCategory: nextCategory } : item
+      )
+    );
+    if (nextCategory === 'core_service') {
+      setSelectedKeywords((prev) => new Set([...prev, keyword]));
+    }
   };
 
   const bulkSetCategory = (category: ValidationCategory, select: boolean) => {
@@ -870,11 +991,15 @@ export function Step4ValidateKeywords({
         relevanceScore: 95,
         occurrences: 1,
         sources: ['manual'],
+        sourceUrl: null,
+        onSite: false,
+        isGap: true,
         sampleContext: 'Added manually',
         sourceType: 'client_asset',
         validationCategory: 'core_service',
         recommendedKeep: true,
         validationReason: t.step4.tabs.core_service.helper,
+        bucketReason: t.step4.tabs.core_service.helper,
       };
       setCandidates((prev) => [manual, ...prev]);
     }
@@ -894,6 +1019,57 @@ export function Step4ValidateKeywords({
           {t.step4.title}
         </h1>
         <p className="mt-2 text-[15px] text-[#6E6E73]">{t.step4.subtitle}</p>
+      </div>
+
+      {/* 1-Sentence Clarity Explainer Banner */}
+      <div className="mb-4 flex items-start gap-2.5 rounded-2xl bg-[#0071E3]/[0.06] px-4 py-3 text-[13px] leading-relaxed text-[#1D1D1F] ring-1 ring-[#0071E3]/15">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0071E3]" />
+        <span>{t.step4.explainerBanner}</span>
+      </div>
+
+      {/* Side-by-Side Current Site Keywords vs Recommended Industry Gaps */}
+      <div className="mb-4 grid gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => setOriginFilter(originFilter === 'on_site' ? 'all' : 'on_site')}
+          className={`rounded-2xl bg-white p-4 text-left shadow-xs transition ${
+            originFilter === 'on_site'
+              ? 'ring-2 ring-[#34C759]/50'
+              : 'ring-1 ring-black/[0.06] hover:bg-[#FAFAFC]'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-semibold text-[#1D1D1F]">
+              {t.step4.currentSiteTitle}
+            </span>
+            <span className="rounded-full bg-[#34C759]/14 px-2.5 py-0.5 text-[12px] font-semibold text-[#1D7A34] tabular-nums">
+              {onSiteCount}
+            </span>
+          </div>
+          <p className="mt-1 text-[12px] text-[#6E6E73]">
+            {t.step4.currentSiteSub(onSiteCount, auditResult?.crawledPages.length ?? 0)}
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setOriginFilter(originFilter === 'gaps' ? 'all' : 'gaps')}
+          className={`rounded-2xl bg-white p-4 text-left shadow-xs transition ${
+            originFilter === 'gaps'
+              ? 'ring-2 ring-[#0071E3]/50'
+              : 'ring-1 ring-black/[0.06] hover:bg-[#FAFAFC]'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-semibold text-[#1D1D1F]">
+              {t.step4.missingGapsTitle}
+            </span>
+            <span className="rounded-full bg-[#0071E3]/12 px-2.5 py-0.5 text-[12px] font-semibold text-[#005BB5] tabular-nums">
+              {gapCount}
+            </span>
+          </div>
+          <p className="mt-1 text-[12px] text-[#6E6E73]">{t.step4.missingGapsSub(gapCount)}</p>
+        </button>
       </div>
 
       {auditResult && (
@@ -941,7 +1117,15 @@ export function Step4ValidateKeywords({
         <div className="soft-scroll mb-5 max-h-36 space-y-1 overflow-y-auto rounded-2xl bg-white p-4 text-[12px] text-[#6E6E73] ring-1 ring-black/[0.06]">
           {auditResult.crawledPages.map((p) => (
             <p key={p.url} className="truncate">
-              <span className="font-medium text-[#1D1D1F]">{p.title}</span> — {p.url}
+              <a
+                href={p.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-[#1D1D1F] hover:text-[#0071E3]"
+              >
+                {p.title}
+              </a>{' '}
+              — {p.url}
             </p>
           ))}
         </div>
@@ -949,32 +1133,47 @@ export function Step4ValidateKeywords({
 
       <div className="apple-card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] px-6 py-4">
-          <div className="flex flex-wrap gap-1.5">
-            {tabOrder.map((tabId) => {
-              const active = bucketTab === tabId;
-              return (
-                <button
-                  key={tabId}
-                  type="button"
-                  onClick={() => setBucketTab(tabId)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition ${
-                    active
-                      ? 'bg-[#1D1D1F] text-white'
-                      : 'bg-[#F5F5F7] text-[#6E6E73] hover:bg-[#E8E8ED] hover:text-[#1D1D1F]'
-                  }`}
-                >
-                  {t.step4.tabs[tabId].label}
-                  <span
-                    className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10px] ${
-                      active ? 'bg-white/20 text-white' : 'bg-black/[0.06] text-[#6E6E73]'
+          {originFilter === 'gaps' ? (
+            <div className="flex items-center gap-3">
+              <span className="text-[13px] font-semibold text-[#1D1D1F]">
+                {t.step4.missingGapsTitle} ({gapCount})
+              </span>
+              <button
+                type="button"
+                onClick={() => setOriginFilter('all')}
+                className="text-[12px] font-semibold text-[#0071E3] hover:underline"
+              >
+                {t.step4.showAllTerms}
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {tabOrder.map((tabId) => {
+                const active = bucketTab === tabId;
+                return (
+                  <button
+                    key={tabId}
+                    type="button"
+                    onClick={() => setBucketTab(tabId)}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition ${
+                      active
+                        ? 'bg-[#1D1D1F] text-white'
+                        : 'bg-[#F5F5F7] text-[#6E6E73] hover:bg-[#E8E8ED] hover:text-[#1D1D1F]'
                     }`}
                   >
-                    {counts[tabId]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                    {t.step4.tabs[tabId].label}
+                    <span
+                      className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10px] ${
+                        active ? 'bg-white/20 text-white' : 'bg-black/[0.06] text-[#6E6E73]'
+                      }`}
+                    >
+                      {activeCounts[tabId]}/{counts[tabId]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#86868B]" />
@@ -990,7 +1189,7 @@ export function Step4ValidateKeywords({
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.05] bg-[#FAFAFC] px-6 py-3 text-[12px] text-[#6E6E73]">
           <span>{activeTabInfo.helper}</span>
-          {bucketTab !== 'all' && (
+          {bucketTab !== 'all' && originFilter !== 'gaps' && (
             <div className="flex items-center gap-3 font-medium">
               <button
                 type="button"
@@ -1010,7 +1209,7 @@ export function Step4ValidateKeywords({
           )}
         </div>
 
-        <div className="soft-scroll max-h-[380px] divide-y divide-black/[0.05] overflow-y-auto">
+        <div className="soft-scroll max-h-[420px] divide-y divide-black/[0.05] overflow-y-auto">
           {visibleCandidates.map((item) => {
             const checked = selectedKeywords.has(item.keyword);
             const badge =
@@ -1033,17 +1232,18 @@ export function Step4ValidateKeywords({
                     };
             const BadgeIcon = badge.icon;
             return (
-              <button
+              <div
                 key={item.keyword}
-                type="button"
-                onClick={() => toggleKeyword(item.keyword)}
                 className={`flex w-full items-start gap-3.5 px-6 py-3.5 text-left transition ${
                   checked
                     ? 'bg-white hover:bg-[#FAFAFC]'
-                    : 'bg-[#FAFAFC]/60 opacity-75 hover:opacity-100'
+                    : 'bg-[#FAFAFC]/60 opacity-80 hover:opacity-100'
                 }`}
               >
-                <span
+                <button
+                  type="button"
+                  onClick={() => toggleKeyword(item.keyword)}
+                  aria-label={item.keyword}
                   className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
                     checked
                       ? 'border-[#0071E3] bg-[#0071E3] text-white'
@@ -1051,16 +1251,35 @@ export function Step4ValidateKeywords({
                   }`}
                 >
                   {checked && <Check className="h-3 w-3 stroke-[3]" />}
-                </span>
+                </button>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[14px] font-medium text-[#1D1D1F]">{item.keyword}</span>
+                    <button
+                      type="button"
+                      onClick={() => toggleKeyword(item.keyword)}
+                      className="text-left text-[14px] font-medium text-[#1D1D1F] hover:text-[#0071E3]"
+                    >
+                      {item.keyword}
+                    </button>
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${badge.cls}`}
                     >
                       <BadgeIcon className="h-3 w-3" />
                       {badge.label}
                     </span>
+                    {item.isGap && (
+                      <button
+                        type="button"
+                        onClick={() => toggleKeyword(item.keyword)}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition ${
+                          checked
+                            ? 'bg-[#0071E3] text-white'
+                            : 'bg-[#0071E3]/10 text-[#005BB5] hover:bg-[#0071E3]/18'
+                        }`}
+                      >
+                        {checked ? t.step4.inAuditBtn : t.step4.addToAuditBtn}
+                      </button>
+                    )}
                     {item.sourceType === 'search_suggest' && (
                       <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10px] font-medium text-[#6E6E73]">
                         {t.step4.badges.searchSuggest}
@@ -1072,7 +1291,41 @@ export function Step4ValidateKeywords({
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-[12px] text-[#6E6E73]">{item.validationReason}</p>
+                  <p className="mt-1 text-[12px] text-[#6E6E73]">
+                    {item.bucketReason || item.validationReason}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      {item.sourceUrl && (
+                        <a
+                          href={item.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-full bg-[#F5F5F7] px-2.5 py-0.5 text-[11px] font-medium text-[#0071E3] hover:bg-[#E8E8ED]"
+                        >
+                          <span>{t.step4.sourceLabel}:</span>
+                          <span className="max-w-[200px] truncate">
+                            {formatCompactUrl(item.sourceUrl)}
+                          </span>
+                          <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                        </a>
+                      )}
+                    </div>
+                    <label className="inline-flex items-center gap-1.5 text-[11px] text-[#86868B]">
+                      <span>{t.step4.moveBucketLabel}</span>
+                      <select
+                        value={item.validationCategory}
+                        onChange={(e) =>
+                          moveKeywordBucket(item.keyword, e.target.value as ValidationCategory)
+                        }
+                        className="rounded-full bg-[#F5F5F7] px-2.5 py-0.5 text-[11px] font-medium text-[#1D1D1F] outline-none hover:bg-[#E8E8ED]"
+                      >
+                        <option value="core_service">{t.step4.badges.core_service}</option>
+                        <option value="proprietary">{t.step4.badges.proprietary}</option>
+                        <option value="off_topic">{t.step4.badges.off_topic}</option>
+                      </select>
+                    </label>
+                  </div>
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="tabular-nums text-[12px] font-semibold text-[#1D1D1F]">
@@ -1080,7 +1333,7 @@ export function Step4ValidateKeywords({
                   </p>
                   <p className="text-[10px] text-[#86868B]">{t.step4.intents[item.intent]}</p>
                 </div>
-              </button>
+              </div>
             );
           })}
           {visibleCandidates.length === 0 && (
